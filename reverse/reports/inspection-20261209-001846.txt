@@ -1,0 +1,29 @@
+=== INFOAND BROWSER APK ===
+Wed Dec  9 00:18:46 -03 2026
+
+=== HASH ===
+99eae82860adfb2698974c13ed9861881505901f286d75ef73e1498a3c44c5ed  reverse/original/InfoAND-Browser-debug.apk
+
+=== ZIP ===
+Archive:  reverse/original/InfoAND-Browser-debug.apk
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+       56  1981-01-01 01:01   META-INF/com/android/build/gradle/app-metadata.properties
+     1336  1981-01-01 01:01   classes.dex
+    33736  1981-01-01 01:01   classes2.dex
+     3980  1981-01-01 01:01   AndroidManifest.xml
+      676  1981-01-01 01:01   res/raw/infoand_browser_cert.pem
+      820  1981-01-01 01:01   resources.arsc
+---------                     -------
+    40604                     6 files
+
+=== MANIFEST / PACKAGE ===
+aapt indisponivel
+
+=== DECODE APK ===
+apktool indisponivel
+
+=== DEX E BIBLIOTECAS ===
+classes.dex
+classes2.dex
+AndroidManifest.xml
