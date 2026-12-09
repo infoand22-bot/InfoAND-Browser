@@ -24,7 +24,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
- private static final String DEFAULT_API_BASE="https://137.131.202.180:3461";
+ private static final String DEFAULT_API_BASE="https://wequilibriobemestar.sytes.net/browser-api";
  private static final int NAVY=Color.rgb(20,34,53), CYAN=Color.rgb(40,197,216), LIME=Color.rgb(182,237,103), ORANGE=Color.rgb(255,165,65);
  private final ExecutorService io=Executors.newSingleThreadExecutor();
  private SharedPreferences prefs;
@@ -111,27 +111,14 @@ public class MainActivity extends Activity {
  private void serverDialog(){
   EditText token=new EditText(this);token.setSingleLine(true);token.setHint("Token de sessão");token.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);token.setText(prefs.getString("session_token",""));
   LinearLayout fields=new LinearLayout(this);fields.setOrientation(1);fields.setPadding(dp(8),dp(4),dp(8),dp(4));fields.addView(token);
-  new android.app.AlertDialog.Builder(this).setTitle("Conexão Lightpanda").setMessage("Servidor InfoAND seguro: 137.131.202.180. Informe somente o token de sessão. Não há login, cadastro ou configuração de domínio; a porta interna 3460 permanece fechada para a internet.").setView(fields).setNegativeButton("Cancelar",null).setPositiveButton("Salvar",(dialog,which)->{String sessionToken=token.getText().toString().trim();prefs.edit().putString("server",DEFAULT_API_BASE).putString("session_token",sessionToken).apply();base=DEFAULT_API_BASE;status.setText(sessionToken.isEmpty()?"Token não configurado":"InfoAND Browser · Lightpanda");}).show();
+  new android.app.AlertDialog.Builder(this).setTitle("Conexão Lightpanda").setMessage("Informe somente o token de sessão. Não é necessário login ou configurar servidor.").setView(fields).setNegativeButton("Cancelar",null).setPositiveButton("Salvar",(dialog,which)->{String sessionToken=token.getText().toString().trim();prefs.edit().putString("server",DEFAULT_API_BASE).putString("session_token",sessionToken).apply();base=DEFAULT_API_BASE;status.setText(sessionToken.isEmpty()?"Token não configurado":"InfoAND Browser · Lightpanda");}).show();
  }
  private String endpoint(String path){return base+path;}
- private void configureTls(javax.net.ssl.HttpsURLConnection connection)throws Exception{
-  java.security.cert.CertificateFactory factory=java.security.cert.CertificateFactory.getInstance("X.509");
-  java.io.InputStream input=getResources().openRawResource(R.raw.infoand_browser_cert);
-  java.security.cert.Certificate certificate;
-  try{certificate=factory.generateCertificate(input);}finally{input.close();}
-  java.security.KeyStore store=java.security.KeyStore.getInstance(java.security.KeyStore.getDefaultType());
-  store.load(null);store.setCertificateEntry("infoand-browser-api",certificate);
-  javax.net.ssl.TrustManagerFactory managers=javax.net.ssl.TrustManagerFactory.getInstance(javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm());
-  managers.init(store);
-  javax.net.ssl.SSLContext context=javax.net.ssl.SSLContext.getInstance("TLS");
-  context.init(null,managers.getTrustManagers(),new java.security.SecureRandom());
-  connection.setSSLSocketFactory(context.getSocketFactory());
- }
  private void testConnection(){
   if(!ready())return;status.setText("Verificando conexão com Lightpanda…");
   io.execute(()->{HttpURLConnection c=null;try{
    c=(HttpURLConnection)new URL(endpoint("/api/status")).openConnection();
-   if(c instanceof javax.net.ssl.HttpsURLConnection)configureTls((javax.net.ssl.HttpsURLConnection)c);
+   
    c.setConnectTimeout(8000);c.setReadTimeout(12000);c.setRequestProperty("Authorization","Bearer "+prefs.getString("session_token",""));
    int code=c.getResponseCode();String body=read(code<400?c.getInputStream():c.getErrorStream());
    JSONObject data=new JSONObject(body);JSONObject engine=data.optJSONObject("engine");
@@ -139,14 +126,14 @@ public class MainActivity extends Activity {
    String message=available?"Conectado ao motor Lightpanda":"API respondeu, mas o motor Lightpanda não está disponível";
    if(code==401)message="Token de sessão recusado (HTTP 401)";else if(code>=400)message="Falha na API (HTTP "+code+")";
    final String result=message;runOnUiThread(()->status.setText(result));
-  }catch(Exception e){String message="Falha de conexão: "+e.getMessage();runOnUiThread(()->status.setText(message));}
+  }catch(Exception e){String message="Não foi possível conectar. Verifique sua rede e o token de sessão.";runOnUiThread(()->status.setText(message));}
   finally{if(c!=null)c.disconnect();}});
  }
  private void navigate(){if(!ready())return;String u=address.getText().toString().trim();if(u.isEmpty())return;try{if(!u.contains("://")){if(u.contains(" ")||!u.contains("."))u="https://www.google.com/search?q="+URLEncoder.encode(u,"UTF-8");else u="https://"+u;}}catch(Exception ignored){}address.setText(u);JSONObject o=new JSONObject();try{o.put("url",u);}catch(Exception ignored){}saveHistory(u);prefs.edit().putString("last_url",u).apply();post("/api/browser/navigate",o);}
- private void post(String path,JSONObject body){if(!ready())return;status.setText("Conectando…");io.execute(()->{HttpURLConnection c=null;try{c=(HttpURLConnection)new URL(endpoint(path)).openConnection();if(c instanceof javax.net.ssl.HttpsURLConnection)configureTls((javax.net.ssl.HttpsURLConnection)c);c.setRequestMethod("POST");c.setConnectTimeout(8000);c.setReadTimeout(12000);c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json; charset=utf-8");String sessionToken=prefs.getString("session_token","");if(!sessionToken.isEmpty())c.setRequestProperty("Authorization","Bearer "+sessionToken);c.getOutputStream().write(body.toString().getBytes(StandardCharsets.UTF_8));int code=c.getResponseCode();String res=read(code<400?c.getInputStream():c.getErrorStream());runOnUiThread(()->status.setText(code>=200&&code<300?"Lightpanda · comando enviado":"Erro HTTP "+code+": "+res));if(code>=200&&code<300)loadScreenshot();}catch(Exception e){runOnUiThread(()->status.setText("Falha de conexão: "+e.getMessage()));}finally{if(c!=null)c.disconnect();}});}
+ private void post(String path,JSONObject body){if(!ready())return;status.setText("Conectando…");io.execute(()->{HttpURLConnection c=null;try{c=(HttpURLConnection)new URL(endpoint(path)).openConnection();if(c instanceof javax.net.ssl.HttpsURLConnection)configureTls((javax.net.ssl.HttpsURLConnection)c);c.setRequestMethod("POST");c.setConnectTimeout(8000);c.setReadTimeout(12000);c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json; charset=utf-8");String sessionToken=prefs.getString("session_token","");if(!sessionToken.isEmpty())c.setRequestProperty("Authorization","Bearer "+sessionToken);c.getOutputStream().write(body.toString().getBytes(StandardCharsets.UTF_8));int code=c.getResponseCode();String res=read(code<400?c.getInputStream():c.getErrorStream());runOnUiThread(()->status.setText(code>=200&&code<300?"Lightpanda · comando enviado":"Não foi possível concluir a operação (HTTP "+code+")."));if(code>=200&&code<300)loadScreenshot();}catch(Exception e){runOnUiThread(()->status.setText("Falha de comunicação com o navegador."));}finally{if(c!=null)c.disconnect();}});}
  private float imageScale(){if(currentScreenshot==null||viewport.getWidth()==0||viewport.getHeight()==0)return 0;return Math.min((float)viewport.getWidth()/currentScreenshot.getWidth(),(float)viewport.getHeight()/currentScreenshot.getHeight());}
  private int[] pagePoint(float x,float y){float scale=imageScale();if(scale<=0)return null;float left=(viewport.getWidth()-currentScreenshot.getWidth()*scale)/2f;float top=(viewport.getHeight()-currentScreenshot.getHeight()*scale)/2f;float px=(x-left)/scale,py=(y-top)/scale;if(px<0||py<0||px>=currentScreenshot.getWidth()||py>=currentScreenshot.getHeight())return null;return new int[]{Math.round(px),Math.round(py)};}
- private void loadScreenshot(){if(!ready())return;io.execute(()->{HttpURLConnection c=null;try{c=(HttpURLConnection)new URL(endpoint("/api/browser/screenshot")).openConnection();if(c instanceof javax.net.ssl.HttpsURLConnection)configureTls((javax.net.ssl.HttpsURLConnection)c);String sessionToken=prefs.getString("session_token","");if(!sessionToken.isEmpty())c.setRequestProperty("Authorization","Bearer "+sessionToken);c.setConnectTimeout(8000);c.setReadTimeout(15000);int code=c.getResponseCode();if(code>=400)throw new IOException("HTTP "+code+" "+read(c.getErrorStream()));JSONObject obj=new JSONObject(read(c.getInputStream()));String encoded=findImage(obj);if(encoded==null)throw new IOException("JSON sem imagem base64 reconhecida");byte[] bytes=android.util.Base64.decode(encoded,android.util.Base64.DEFAULT);Bitmap bmp=BitmapFactory.decodeByteArray(bytes,0,bytes.length);if(bmp==null)throw new IOException("Imagem inválida");runOnUiThread(()->{currentScreenshot=bmp;viewport.setImageBitmap(bmp);status.setText("Lightpanda · captura atualizada");});}catch(Exception e){runOnUiThread(()->status.setText("Captura indisponível: "+e.getMessage()));}finally{if(c!=null)c.disconnect();}});}
+ private void loadScreenshot(){if(!ready())return;io.execute(()->{HttpURLConnection c=null;try{c=(HttpURLConnection)new URL(endpoint("/api/browser/screenshot")).openConnection();if(c instanceof javax.net.ssl.HttpsURLConnection)configureTls((javax.net.ssl.HttpsURLConnection)c);String sessionToken=prefs.getString("session_token","");if(!sessionToken.isEmpty())c.setRequestProperty("Authorization","Bearer "+sessionToken);c.setConnectTimeout(8000);c.setReadTimeout(15000);int code=c.getResponseCode();if(code>=400)throw new IOException("Falha HTTP "+code);JSONObject obj=new JSONObject(read(c.getInputStream()));String encoded=findImage(obj);if(encoded==null)throw new IOException("JSON sem imagem base64 reconhecida");byte[] bytes=android.util.Base64.decode(encoded,android.util.Base64.DEFAULT);Bitmap bmp=BitmapFactory.decodeByteArray(bytes,0,bytes.length);if(bmp==null)throw new IOException("Imagem inválida");runOnUiThread(()->{currentScreenshot=bmp;viewport.setImageBitmap(bmp);status.setText("Lightpanda · captura atualizada");});}catch(Exception e){runOnUiThread(()->status.setText("Captura indisponível no momento."));}finally{if(c!=null)c.disconnect();}});}
  private String findImage(JSONObject o){String[] keys={"screenshot","image","base64","data","jpeg","png"};for(String k:keys){Object v=o.opt(k);if(v instanceof String&&((String)v).length()>100)return (String)v;if(v instanceof JSONObject){String s=findImage((JSONObject)v);if(s!=null)return s;}}return null;}
  private String read(InputStream in)throws Exception{if(in==null)return "";ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1)out.write(b,0,n);return new String(out.toByteArray(),StandardCharsets.UTF_8);}
  @Override protected void onDestroy(){super.onDestroy();io.shutdownNow();}
