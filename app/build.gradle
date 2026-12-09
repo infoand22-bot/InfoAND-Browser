@@ -2,6 +2,6 @@ plugins { id 'com.android.application' }
 android {
  namespace 'br.com.infoand.browser'
  compileSdk 34
- defaultConfig { applicationId 'br.com.infoand.browser'; minSdk 25; targetSdk 28; versionCode 2; versionName '1.0.1' }
+ defaultConfig { applicationId 'br.com.infoand.browser'; minSdk 25; targetSdk 28; versionCode 3; versionName '1.0.2' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
 }
