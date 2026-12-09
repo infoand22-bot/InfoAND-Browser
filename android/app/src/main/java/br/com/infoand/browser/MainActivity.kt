@@ -13,6 +13,11 @@ import com.google.android.material.button.MaterialButton
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
+    companion object {
+        private const val DEFAULT_HOST = "137.131.202.180"
+        private const val DEFAULT_PORT = "9222"
+    }
+
     private lateinit var address: EditText
     private lateinit var output: TextView
     private lateinit var status: TextView
@@ -22,6 +27,7 @@ class MainActivity : AppCompatActivity() {
     private var historyIndex = -1
     private var activeTab = 0
     private var data = LightpandaCdpClient.PageData("", "", "[]", "")
+    private var connected = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,22 +47,34 @@ class MainActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.tabHtml).setOnClickListener { showTab(1) }
         findViewById<MaterialButton>(R.id.tabLinks).setOnClickListener { showTab(2) }
         findViewById<MaterialButton>(R.id.tabConsole).setOnClickListener { showTab(3) }
-        val ep = prefs.getString("endpoint", "").orEmpty()
-        val token = prefs.getString("token", "").orEmpty()
-        status.text = if (token.isBlank()) "Token de sessão não configurado" else "Token de sessão configurado"
-        if (ep.isNotBlank()) connect()
+
+        // Primeira execução: servidor já vem embutido nas configurações do APK.
+        if (prefs.getString("host", null).isNullOrBlank()) {
+            val legacy = prefs.getString("endpoint", "").orEmpty()
+            val parsedHost = legacy.removePrefix("ws://").removePrefix("wss://").substringBefore(":").substringBefore("/")
+            val parsedPort = legacy.substringAfterLast(":", DEFAULT_PORT).substringBefore("/")
+            prefs.edit()
+                .putString("host", parsedHost.ifBlank { DEFAULT_HOST })
+                .putString("port", parsedPort.toIntOrNull()?.toString() ?: DEFAULT_PORT)
+                .putString("token", prefs.getString("token", "").orEmpty())
+                .apply()
+        }
+        status.text = "Conectando ao Lightpanda…"
+        output.text = "Iniciando conexão automática com o servidor InfoAND."
+        connect()
     }
+
     private fun menu(anchor: View) {
         PopupMenu(this, anchor).apply {
-            menu.add("Configurar servidor Lightpanda")
+            menu.add("Configurações do servidor")
             menu.add("Reconectar")
             menu.add("Sobre")
             setOnMenuItemClickListener {
                 when (it.title.toString()) {
-                    "Configurar servidor Lightpanda" -> settings()
+                    "Configurações do servidor" -> settings()
                     "Reconectar" -> connect()
                     "Sobre" -> AlertDialog.Builder(this@MainActivity).setTitle("InfoAND Browser")
-                        .setMessage("Cliente headless para Lightpanda via CDP. Sem WebView e sem renderização de pixels.")
+                        .setMessage("Cliente headless para Lightpanda via CDP. A conexão é iniciada automaticamente; não é necessário fazer login no servidor.")
                         .setPositiveButton("OK", null).show()
                 }
                 true
@@ -64,81 +82,102 @@ class MainActivity : AppCompatActivity() {
             show()
         }
     }
+
     private fun settings() {
-        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(36, 8, 36, 0) }
-        val endpoint = EditText(this).apply {
-            hint = "ws://host:9222/ ou wss://dominio/"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            setText(prefs.getString("endpoint", ""))
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(36, 8, 36, 0)
         }
-        val token = EditText(this).apply {
-            hint = "Token (opcional)"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setText(prefs.getString("token", ""))
+        fun field(label: String, value: String, hintText: String, type: Int): EditText {
+            panel.addView(TextView(this).apply { text = label; gravity = Gravity.CENTER_VERTICAL })
+            return EditText(this).apply {
+                hint = hintText
+                inputType = type
+                setSingleLine(true)
+                setText(value)
+                panel.addView(this, LinearLayout.LayoutParams(-1, 48))
+            }
         }
-        panel.addView(TextView(this).apply { text = "Host / WebSocket"; gravity = Gravity.CENTER_VERTICAL })
-        panel.addView(endpoint, LinearLayout.LayoutParams(-1, 52))
-        panel.addView(TextView(this).apply { text = "Token de sessão"; gravity = Gravity.CENTER_VERTICAL })
-        panel.addView(token, LinearLayout.LayoutParams(-1, 52))
+        val host = field("Host / IP", prefs.getString("host", DEFAULT_HOST) ?: DEFAULT_HOST,
+            "137.131.202.180", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+        val port = field("Porta", prefs.getString("port", DEFAULT_PORT) ?: DEFAULT_PORT,
+            DEFAULT_PORT, InputType.TYPE_CLASS_NUMBER)
+        val token = field("Token (opcional)", prefs.getString("token", "").orEmpty(),
+            "Deixe vazio se o servidor não exigir", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+
         val dialog = AlertDialog.Builder(this).setTitle("Servidor Lightpanda").setView(panel)
-            .setNegativeButton("Cancelar", null).setNeutralButton("Limpar", null)
+            .setNegativeButton("Cancelar", null)
+            .setNeutralButton("Restaurar padrão", null)
             .setPositiveButton("Salvar e conectar", null).create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                if (endpoint.text.isNullOrBlank()) { endpoint.error = "Informe o endpoint"; return@setOnClickListener }
-                prefs.edit().putString("endpoint", endpoint.text.toString().trim())
+                val h = host.text.toString().trim()
+                val p = port.text.toString().trim()
+                if (h.isBlank()) { host.error = "Informe o host ou IP"; return@setOnClickListener }
+                if (p.toIntOrNull() !in 1..65535) { port.error = "Porta inválida"; return@setOnClickListener }
+                prefs.edit().putString("host", h).putString("port", p)
                     .putString("token", token.text.toString().trim()).apply()
                 dialog.dismiss()
                 connect()
             }
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                prefs.edit().remove("endpoint").remove("token").apply()
-                client.close()
-                status.text = "Token de sessão não configurado"
-                output.text = "Configure o servidor Lightpanda no menu."
+                prefs.edit().putString("host", DEFAULT_HOST).putString("port", DEFAULT_PORT)
+                    .putString("token", "").apply()
                 dialog.dismiss()
+                connect()
             }
         }
         dialog.show()
     }
+
+    private fun serverEndpoint(): String {
+        val host = prefs.getString("host", DEFAULT_HOST).orEmpty().trim()
+        val port = prefs.getString("port", DEFAULT_PORT).orEmpty().trim()
+        return "ws://$host:$port"
+    }
+
     private fun connect() {
-        val endpoint = prefs.getString("endpoint", "").orEmpty()
+        val endpoint = serverEndpoint()
         val token = prefs.getString("token", "").orEmpty()
-        if (endpoint.isBlank()) { status.text = "Token de sessão não configurado"; return }
-        status.text = "Conectando ao servidor Lightpanda…"
+        connected = false
+        status.text = "Conectando a ${endpoint.removePrefix("ws://")}…"
         lifecycleScope.launch {
             try {
                 client.close()
                 client = LightpandaCdpClient()
                 client.connect(endpoint, token)
-                status.text = if (token.isBlank()) "Conectado ao servidor Lightpanda • sem token"
-                    else "Conectado ao servidor Lightpanda"
-                output.text = "CDP conectado. Digite um endereço ou pesquisa."
+                connected = true
+                status.text = "Conectado a ${endpoint.removePrefix("ws://")}"
+                output.text = "Pronto. Digite um endereço ou termo de pesquisa."
             } catch (e: Exception) {
-                status.text = "Falha na conexão Lightpanda"
-                output.text = "Falha ao conectar:\n${e.message}\n\nVerifique WSS/WS, host, porta e acesso externo."
+                connected = false
+                status.text = "Não foi possível conectar ao servidor"
+                output.text = "Falha na conexão automática:\n${e.message}\n\nConfirme se o serviço Lightpanda está acessível no IP e na porta configurados."
             }
         }
     }
+
     private fun navigate() {
         val input = address.text.toString().trim()
         if (input.isBlank()) return
-        status.text = "Navegando no Lightpanda…"
+        if (!connected) { connect(); Toast.makeText(this, "Conectando ao servidor… tente novamente em instantes.", Toast.LENGTH_SHORT).show(); return }
+        status.text = "Executando no Lightpanda…"
         lifecycleScope.launch {
             try {
                 data = client.navigate(input)
                 if (historyIndex < history.lastIndex) while (history.size > historyIndex + 1) history.removeAt(history.lastIndex)
                 history.add(input); historyIndex = history.lastIndex
                 showTab(activeTab)
-                status.text = "Conectado ao servidor Lightpanda"
+                status.text = "Conectado a ${prefs.getString("host", DEFAULT_HOST)}:${prefs.getString("port", DEFAULT_PORT)}"
             } catch (e: Exception) {
                 status.text = "Erro ao navegar"
                 output.text = "Falha na navegação:\n${e.message}"
             }
         }
     }
+
     private fun back() {
-        if (historyIndex <= 0) return
+        if (historyIndex <= 0 || !connected) return
         historyIndex--
         val url = history[historyIndex]
         address.setText(url)
@@ -147,17 +186,21 @@ class MainActivity : AppCompatActivity() {
             catch (e: Exception) { output.text = "Erro ao voltar: ${e.message}" }
         }
     }
+
     private fun reload() {
+        if (!connected) { connect(); return }
         lifecycleScope.launch {
             try { data = client.reload(); showTab(activeTab) }
             catch (e: Exception) { output.text = "Erro ao recarregar: ${e.message}" }
         }
     }
+
     private fun home() {
         address.setText("")
         activeTab = 0
         output.text = "InfoAND Browser\n\nDigite um endereço ou termo de pesquisa."
     }
+
     private fun showTab(tab: Int) {
         activeTab = tab
         output.text = when (tab) {
@@ -167,6 +210,7 @@ class MainActivity : AppCompatActivity() {
             else -> data.console.ifBlank { "(Nenhuma mensagem de console capturada)" }
         }
     }
+
     override fun onDestroy() {
         client.close()
         super.onDestroy()
