@@ -1,0 +1,58 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@color/white">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="56dp"
+        android:gravity="center_vertical" android:orientation="horizontal"
+        android:background="@color/navy" android:paddingStart="14dp" android:paddingEnd="6dp">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:orientation="horizontal">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="InfoAND " android:textColor="@color/white" android:textSize="20sp" android:textStyle="bold"/>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Browser" android:textColor="@color/amber" android:textSize="20sp" android:textStyle="bold"/>
+        </LinearLayout>
+        <ImageButton android:id="@+id/btnBack" style="@style/ToolbarButton"
+            android:src="@android:drawable/ic_media_previous" android:contentDescription="Voltar"/>
+        <ImageButton android:id="@+id/btnReload" style="@style/ToolbarButton"
+            android:src="@android:drawable/ic_popup_sync" android:contentDescription="Recarregar"/>
+        <ImageButton android:id="@+id/btnHome" style="@style/ToolbarButton"
+            android:src="@android:drawable/ic_menu_view" android:contentDescription="Início"/>
+        <ImageButton android:id="@+id/btnMenu" style="@style/ToolbarButton"
+            android:src="@android:drawable/ic_menu_more" android:contentDescription="Menu"/>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="64dp"
+        android:gravity="center_vertical" android:orientation="horizontal" android:paddingHorizontal="12dp">
+        <EditText android:id="@+id/addressBar" android:layout_width="0dp" android:layout_height="46dp"
+            android:layout_weight="1" android:background="@drawable/address_background"
+            android:hint="Pesquisar ou digitar endereço" android:imeOptions="actionGo"
+            android:inputType="textUri" android:maxLines="1" android:paddingHorizontal="16dp"
+            android:textColor="@color/ink" android:textColorHint="#8A9099" android:textSize="14sp"/>
+        <ImageButton android:id="@+id/btnSearch" android:layout_width="46dp" android:layout_height="46dp"
+            android:layout_marginStart="8dp" android:background="@drawable/search_button_background"
+            android:contentDescription="Pesquisar" android:padding="12dp"
+            android:src="@android:drawable/ic_menu_search" app:tint="@color/white"/>
+    </LinearLayout>
+    <HorizontalScrollView android:layout_width="match_parent" android:layout_height="42dp"
+        android:fillViewport="true" android:scrollbars="none">
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="match_parent"
+            android:gravity="center_vertical" android:orientation="horizontal" android:paddingHorizontal="8dp">
+            <com.google.android.material.button.MaterialButton android:id="@+id/tabText" style="@style/ViewerTab" android:text="Texto Limpo"/>
+            <com.google.android.material.button.MaterialButton android:id="@+id/tabHtml" style="@style/ViewerTab" android:text="HTML Bruto"/>
+            <com.google.android.material.button.MaterialButton android:id="@+id/tabLinks" style="@style/ViewerTab" android:text="Links / JSON"/>
+            <com.google.android.material.button.MaterialButton android:id="@+id/tabConsole" style="@style/ViewerTab" android:text="Console JS"/>
+        </LinearLayout>
+    </HorizontalScrollView>
+    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="#E8EAED"/>
+    <ScrollView android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:fillViewport="true">
+        <TextView android:id="@+id/contentView" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:fontFamily="monospace"
+            android:padding="16dp" android:text="Configure o servidor Lightpanda no menu."
+            android:textColor="@color/ink" android:textIsSelectable="true" android:textSize="13sp"/>
+    </ScrollView>
+    <TextView android:id="@+id/statusView" android:layout_width="match_parent"
+        android:layout_height="32dp" android:background="@color/footer" android:gravity="center_vertical"
+        android:paddingHorizontal="12dp" android:text="Token de sessão não configurado"
+        android:textColor="@color/muted" android:textSize="11sp"/>
+</LinearLayout>
