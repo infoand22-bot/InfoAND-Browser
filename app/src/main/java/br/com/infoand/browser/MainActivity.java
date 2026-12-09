@@ -37,7 +37,7 @@ public class MainActivity extends Activity {
  private int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+0.5f);}
  private GradientDrawable bg(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
  private Button button(String s,int color,int fg){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextColor(fg);b.setTextSize(20);b.setTypeface(null,1);b.setPadding(0,0,0,0);b.setMinWidth(0);b.setMinimumWidth(0);b.setBackground(bg(color,10));return b;}
- @Override public void onCreate(Bundle state){super.onCreate(state);prefs=getSharedPreferences("infoand-browser",MODE_PRIVATE);base=prefs.getString("server",DEFAULT_API_BASE);buildUi();}
+ @Override public void onCreate(Bundle state){super.onCreate(state);prefs=getSharedPreferences("infoand-browser",MODE_PRIVATE);base=DEFAULT_API_BASE;prefs.edit().putString("server",DEFAULT_API_BASE).apply();buildUi();}
  private void buildUi(){
   LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(Color.WHITE);
   LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);head.setPadding(dp(9),dp(5),dp(9),dp(5));head.setBackgroundColor(NAVY);
@@ -57,7 +57,7 @@ public class MainActivity extends Activity {
   FrameLayout frame=new FrameLayout(this);frame.setBackgroundColor(Color.rgb(238,242,245));viewport=new ImageView(this);viewport.setScaleType(ImageView.ScaleType.FIT_CENTER);viewport.setBackgroundColor(Color.WHITE);frame.addView(viewport,new FrameLayout.LayoutParams(-1,-1));
   viewport.setOnTouchListener((v,e)->{if(e.getAction()==MotionEvent.ACTION_DOWN){downX=e.getX();downY=e.getY();return true;}if(e.getAction()==MotionEvent.ACTION_UP){float dx=e.getX()-downX,dy=e.getY()-downY;float scale=imageScale();if(scale<=0)return true;if(Math.abs(dx)>dp(35)||Math.abs(dy)>dp(35)){post("/api/browser/scroll",pair("deltaX",Math.round(-dx/scale),"deltaY",Math.round(-dy/scale)));}else{int[] point=pagePoint(e.getX(),e.getY());if(point!=null)post("/api/browser/click",pair("x",point[0],"y",point[1]));}return true;}return true;});
   root.addView(frame,new LinearLayout.LayoutParams(-1,0,1));
-  status=new TextView(this);status.setText(base.isEmpty()?"Conexão ainda não configurada":"InfoAND Browser · Lightpanda");status.setTextColor(NAVY);status.setTextSize(11);status.setPadding(dp(12),dp(6),dp(12),dp(6));status.setBackgroundColor(Color.rgb(246,249,250));root.addView(status);
+  status=new TextView(this);status.setText(prefs.getString("session_token","").isEmpty()?"Token de sessão não configurado":"InfoAND Browser · Lightpanda");status.setTextColor(NAVY);status.setTextSize(11);status.setPadding(dp(12),dp(6),dp(12),dp(6));status.setBackgroundColor(Color.rgb(246,249,250));root.addView(status);
   setContentView(root);
  }
  private void showMenu(android.view.View anchor){
