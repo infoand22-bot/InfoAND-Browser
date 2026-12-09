@@ -1,7 +1,7 @@
 name: Build InfoAND Browser APK
 on:
   push:
-    branches: ["feat/lightpanda-native-client", "build/lightpanda-session-token"]
+    branches: ["feat/lightpanda-native-client", "build/lightpanda-session-token", "feat/infoand-approved-ui"]
   pull_request:
     branches: ["main"]
   workflow_dispatch:
