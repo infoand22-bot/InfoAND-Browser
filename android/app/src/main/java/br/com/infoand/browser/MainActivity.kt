@@ -14,8 +14,8 @@ import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
     companion object {
-        private const val DEFAULT_HOST = "137.131.202.180"
-        private const val DEFAULT_PORT = "9222"
+        private const val DEFAULT_HOST = "wequilibriobemestar.sytes.net"
+        private const val DEFAULT_PORT = "443"
     }
 
     private lateinit var address: EditText
@@ -53,9 +53,12 @@ class MainActivity : AppCompatActivity() {
             val legacy = prefs.getString("endpoint", "").orEmpty()
             val parsedHost = legacy.removePrefix("ws://").removePrefix("wss://").substringBefore(":").substringBefore("/")
             val parsedPort = legacy.substringAfterLast(":", DEFAULT_PORT).substringBefore("/")
+            val oldHost = parsedHost.ifBlank { DEFAULT_HOST }
+            val oldPort = parsedPort.toIntOrNull()?.toString() ?: DEFAULT_PORT
+            val migrateOldDirectEndpoint = oldHost == "137.131.202.180" && oldPort == "9222"
             prefs.edit()
-                .putString("host", parsedHost.ifBlank { DEFAULT_HOST })
-                .putString("port", parsedPort.toIntOrNull()?.toString() ?: DEFAULT_PORT)
+                .putString("host", if (migrateOldDirectEndpoint) DEFAULT_HOST else oldHost)
+                .putString("port", if (migrateOldDirectEndpoint) DEFAULT_PORT else oldPort)
                 .putString("token", prefs.getString("token", "").orEmpty())
                 .apply()
         }
@@ -99,11 +102,11 @@ class MainActivity : AppCompatActivity() {
             }
         }
         val host = field("Host / IP", prefs.getString("host", DEFAULT_HOST) ?: DEFAULT_HOST,
-            "137.131.202.180", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+            "wequilibriobemestar.sytes.net", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
         val port = field("Porta", prefs.getString("port", DEFAULT_PORT) ?: DEFAULT_PORT,
             DEFAULT_PORT, InputType.TYPE_CLASS_NUMBER)
-        val token = field("Token (opcional)", prefs.getString("token", "").orEmpty(),
-            "Deixe vazio se o servidor não exigir", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        val token = field("Token de conexão", prefs.getString("token", "").orEmpty(),
+            "Token configurado no servidor", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
 
         val dialog = AlertDialog.Builder(this).setTitle("Servidor Lightpanda").setView(panel)
             .setNegativeButton("Cancelar", null)
@@ -133,14 +136,14 @@ class MainActivity : AppCompatActivity() {
     private fun serverEndpoint(): String {
         val host = prefs.getString("host", DEFAULT_HOST).orEmpty().trim()
         val port = prefs.getString("port", DEFAULT_PORT).orEmpty().trim()
-        return "ws://$host:$port"
+        return "wss://$host:$port/browser-cdp"
     }
 
     private fun connect() {
         val endpoint = serverEndpoint()
         val token = prefs.getString("token", "").orEmpty()
         connected = false
-        status.text = "Conectando a ${endpoint.removePrefix("ws://")}…"
+        status.text = "Conectando a ${endpoint.removePrefix("wss://").removePrefix("ws://")}…"
         lifecycleScope.launch {
             try {
                 client.close()
