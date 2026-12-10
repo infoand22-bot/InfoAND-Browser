@@ -67,6 +67,14 @@ class ChromiumApiClient(base: String) {
         request("/api/browser/$name", "POST", JSONObject())
     }
 
+    suspend fun setPrivateMode(enabled: Boolean): JSONObject {
+        val result = JSONObject(request(
+            "/api/browser/private", "POST", JSONObject().put("enabled", enabled)
+        ))
+        if (!result.optBoolean("ok")) error(result.optString("error", "Falha ao alterar modo privado"))
+        return result
+    }
+
     suspend fun setDesktopMode(enabled: Boolean) {
         request("/api/browser/desktop", "POST", JSONObject().put("enabled", enabled))
     }
