@@ -37,6 +37,7 @@ class MainActivity : AppCompatActivity() {
     private val tabs = mutableListOf<String?>()
     private var selectedTab = 0
     private var operationRunning = false
+    private var privateMode = false
     private var downX = 0f
     private var downY = 0f
     private var moved = false
@@ -56,6 +57,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<ImageButton>(R.id.btnBack).setOnClickListener { runBrowserAction("back") }
         findViewById<ImageButton>(R.id.btnReload).setOnClickListener { reload() }
         findViewById<ImageButton>(R.id.btnHome).setOnClickListener { home() }
+        findViewById<ImageButton>(R.id.btnPrivate).setOnClickListener { togglePrivateMode() }
         address.setOnEditorActionListener { _, _, _ -> navigate(); true }
         page.setOnTouchListener { _, event ->
             when (event.actionMasked) {
@@ -111,9 +113,11 @@ class MainActivity : AppCompatActivity() {
                 api.navigate(target)
                 currentUrl = target
                 currentTitle = target
-                tabs[selectedTab] = target
-                if (history.lastOrNull() != target) history.add(target)
-                saveHistory()
+                if (!privateMode) {
+                    tabs[selectedTab] = target
+                    if (history.lastOrNull() != target) history.add(target)
+                    saveHistory()
+                }
                 capture()
                 startRefresh()
             } finally { operationRunning = false }
@@ -146,15 +150,42 @@ class MainActivity : AppCompatActivity() {
             if (state.first.isNotBlank()) currentUrl = state.first
             if (state.second.isNotBlank()) currentTitle = state.second
             if (currentUrl != "about:blank") address.setText(currentUrl)
-            tabs[selectedTab] = currentUrl
+            if (!privateMode) tabs[selectedTab] = currentUrl
         }
-        status.text = "Conectado • Chromium remoto"
+        status.text = if (privateMode) "Modo privado • sessão temporária" else "Conectado • navegador remoto"
     }
 
     private fun showError(e: Throwable) {
         status.text = "Não foi possível concluir a ação"
         val message = e.message?.take(220) ?: "Erro de conexão com o navegador remoto."
         Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
+    }
+
+    private fun togglePrivateMode() {
+        if (operationRunning) return
+        operationRunning = true
+        status.text = if (privateMode) "Encerrando sessão privada…" else "Abrindo sessão privada…"
+        safeLaunch {
+            try {
+                val result = api.setPrivateMode(!privateMode)
+                privateMode = result.optBoolean("private", !privateMode)
+                currentUrl = result.optString("url", "about:blank")
+                currentTitle = if (privateMode) "Navegação privada" else currentUrl
+                findViewById<ImageButton>(R.id.btnPrivate).apply {
+                    setImageResource(if (privateMode) android.R.drawable.ic_lock_lock else android.R.drawable.ic_menu_view)
+                    contentDescription = if (privateMode) "Sair do modo privado" else "Ativar modo privado"
+                }
+                if (!privateMode && tabs.isNotEmpty()) tabs[selectedTab] = currentUrl.takeIf { it != "about:blank" }
+                address.setText(if (currentUrl == "about:blank") "" else currentUrl)
+                if (currentUrl == "about:blank") showHome() else {
+                    capture()
+                    startRefresh()
+                }
+                status.text = if (privateMode) "Modo privado ativo • não salva histórico" else "Modo normal • histórico habilitado"
+            } finally {
+                operationRunning = false
+            }
+        }
     }
 
     private fun runBrowserAction(action: String) {
@@ -224,6 +255,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun addFavorite() {
+        if (privateMode) {
+            Toast.makeText(this, "Favoritos não são salvos durante a navegação privada.", Toast.LENGTH_SHORT).show()
+            return
+        }
         if (currentUrl == "about:blank" || currentUrl.isBlank()) {
             Toast.makeText(this, "Abra uma página antes de adicionar aos favoritos.", Toast.LENGTH_SHORT).show()
             return
@@ -274,6 +309,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showHistory() {
+        if (privateMode) {
+            Toast.makeText(this, "O histórico fica indisponível no modo privado.", Toast.LENGTH_SHORT).show()
+            return
+        }
         val values = history.asReversed().distinct()
         if (values.isEmpty()) {
             AlertDialog.Builder(this).setTitle("Histórico").setMessage("Nenhuma página visitada.")
