@@ -1,4 +1,4 @@
-name: Android build
+name: Android build # inject token from repository secret
 on:
   workflow_dispatch:
   push:
