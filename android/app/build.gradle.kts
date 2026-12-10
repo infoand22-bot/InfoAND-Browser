@@ -4,7 +4,9 @@ plugins {
 }
 val browserApiToken = providers.gradleProperty("INFOAND_BROWSER_API_TOKEN")
     .orElse(providers.environmentVariable("INFOAND_BROWSER_API_TOKEN"))
-    .getOrElse("")
+    .orNull
+    ?.takeIf { it.isNotBlank() }
+    ?: error("INFOAND_BROWSER_API_TOKEN ausente. Configure o secret em Settings > Secrets and variables > Actions.")
 val escapedBrowserApiToken = browserApiToken.replace("\\", "\\\\").replace("\"", "\\\"")
 
 android {
