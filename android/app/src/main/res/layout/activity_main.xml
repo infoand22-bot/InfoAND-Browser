@@ -19,7 +19,7 @@
         <ImageButton android:id="@+id/btnHome" style="@style/ToolbarButton"
             android:src="@android:drawable/ic_menu_view" android:contentDescription="Início"/>
         <ImageButton android:id="@+id/btnPrivate" style="@style/ToolbarButton"
-            android:src="@android:drawable/ic_menu_view" android:contentDescription="Ativar modo privado"/>
+            android:src="@android:drawable/ic_lock_lock" android:contentDescription="Ativar modo privado"/>
         <ImageButton android:id="@+id/btnMenu" style="@style/ToolbarButton"
             android:src="@android:drawable/ic_menu_more" android:contentDescription="Menu"/>
     </LinearLayout>
