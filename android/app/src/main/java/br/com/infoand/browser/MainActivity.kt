@@ -21,7 +21,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var api: ChromiumApiClient
     private var refreshJob: Job? = null
     private var currentUrl = "about:blank"
-    private var desktopMode = false
+    private var screenshotWidth = 1280
+    private var screenshotHeight = 800
     private val favorites = linkedSetOf<String>()
     private val history = mutableListOf<String>()
     private var downX = 0f
@@ -67,8 +68,8 @@ class MainActivity : AppCompatActivity() {
         page.setImageResource(android.R.drawable.ic_menu_view)
     }
 
-    private fun toPageX(x: Float): Int = (x / page.width.coerceAtLeast(1) * 1280f).toInt().coerceIn(0, 1280)
-    private fun toPageY(y: Float): Int = (y / page.height.coerceAtLeast(1) * 800f).toInt().coerceIn(0, 800)
+    private fun toPageX(x: Float): Int = (x / page.width.coerceAtLeast(1) * screenshotWidth).toInt().coerceIn(0, screenshotWidth)
+    private fun toPageY(y: Float): Int = (y / page.height.coerceAtLeast(1) * screenshotHeight).toInt().coerceIn(0, screenshotHeight)
 
     private fun normalize(input: String): String {
         val s = input.trim()
@@ -105,6 +106,8 @@ class MainActivity : AppCompatActivity() {
         val bytes = api.screenshot()
         val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
             ?: error("O servidor não retornou uma imagem PNG válida")
+        screenshotWidth = bitmap.width
+        screenshotHeight = bitmap.height
         page.setImageBitmap(bitmap)
         api.state()?.let {
             currentUrl = it.first.ifBlank { currentUrl }
@@ -139,7 +142,7 @@ class MainActivity : AppCompatActivity() {
     private fun showMenu(anchor: View) {
         val items = arrayOf(
             "Nova guia", "Favoritos", "Adicionar aos favoritos", "Histórico",
-            "Compartilhar página", "Versão para computador", "Recarregar", "Limpar histórico", "Sobre"
+            "Compartilhar página", "Recarregar", "Limpar histórico", "Sobre"
         )
         AlertDialog.Builder(this).setItems(items) { _, which ->
             when (which) {
@@ -151,14 +154,9 @@ class MainActivity : AppCompatActivity() {
                     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, currentUrl)
                     startActivity(Intent.createChooser(send, "Compartilhar página"))
                 }
-                5 -> lifecycleScope.launch {
-                    desktopMode = !desktopMode
-                    runCatching { api.setDesktopMode(desktopMode); capture() }.onFailure { showError(it) }
-                    Toast.makeText(this@MainActivity, if (desktopMode) "Modo computador ativado" else "Modo móvel ativado", Toast.LENGTH_SHORT).show()
-                }
-                6 -> reload()
-                7 -> { history.clear(); Toast.makeText(this, "Histórico limpo", Toast.LENGTH_SHORT).show() }
-                8 -> AlertDialog.Builder(this).setTitle("InfoAND Browser")
+                5 -> reload()
+                6 -> { history.clear(); Toast.makeText(this, "Histórico limpo", Toast.LENGTH_SHORT).show() }
+                7 -> AlertDialog.Builder(this).setTitle("InfoAND Browser")
                     .setMessage("Navegador InfoAND com motor Chromium remoto.").setPositiveButton("OK", null).show()
             }
         }.show()
