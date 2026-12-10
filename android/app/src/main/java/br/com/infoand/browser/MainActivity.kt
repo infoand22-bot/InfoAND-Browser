@@ -216,7 +216,7 @@ class MainActivity : AppCompatActivity() {
         tabs.add(null)
         selectedTab = tabs.lastIndex
         home()
-        Toast.makeText(this, "Nova guia", Toast.LENGTH_SHORT).show()
+        Toast.makeText(applicationContext, "Nova guia", Toast.LENGTH_SHORT).show()
     }
 
     private fun showTabs() {
@@ -256,18 +256,18 @@ class MainActivity : AppCompatActivity() {
 
     private fun addFavorite() {
         if (privateMode) {
-            Toast.makeText(this, "Favoritos não são salvos durante a navegação privada.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(applicationContext, "Favoritos não são salvos durante a navegação privada.", Toast.LENGTH_SHORT).show()
             return
         }
         if (currentUrl == "about:blank" || currentUrl.isBlank()) {
-            Toast.makeText(this, "Abra uma página antes de adicionar aos favoritos.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(applicationContext, "Abra uma página antes de adicionar aos favoritos.", Toast.LENGTH_SHORT).show()
             return
         }
         val existing = favorites.indexOfFirst { it.url == currentUrl }
         val item = Favorite(currentTitle.ifBlank { currentUrl }, currentUrl)
         if (existing >= 0) favorites[existing] = item else favorites.add(item)
         saveFavorites()
-        Toast.makeText(this, "Adicionado aos favoritos", Toast.LENGTH_SHORT).show()
+        Toast.makeText(applicationContext, "Adicionado aos favoritos", Toast.LENGTH_SHORT).show()
     }
 
     private fun showFavorites() {
@@ -310,7 +310,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showHistory() {
         if (privateMode) {
-            Toast.makeText(this, "O histórico fica indisponível no modo privado.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(applicationContext, "O histórico fica indisponível no modo privado.", Toast.LENGTH_SHORT).show()
             return
         }
         val values = history.asReversed().distinct()
@@ -327,12 +327,12 @@ class MainActivity : AppCompatActivity() {
     private fun clearHistory() {
         history.clear()
         saveHistory()
-        Toast.makeText(this, "Histórico limpo", Toast.LENGTH_SHORT).show()
+        Toast.makeText(applicationContext, "Histórico limpo", Toast.LENGTH_SHORT).show()
     }
 
     private fun sharePage() {
         if (currentUrl == "about:blank") {
-            Toast.makeText(this, "Não há página aberta para compartilhar.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(applicationContext, "Não há página aberta para compartilhar.", Toast.LENGTH_SHORT).show()
             return
         }
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, currentUrl)
