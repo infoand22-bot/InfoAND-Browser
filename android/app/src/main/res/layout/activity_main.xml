@@ -33,26 +33,15 @@
             android:contentDescription="Pesquisar" android:padding="12dp"
             android:src="@android:drawable/ic_menu_search" app:tint="@color/white"/>
     </LinearLayout>
-    <HorizontalScrollView android:layout_width="match_parent" android:layout_height="42dp"
-        android:fillViewport="true" android:scrollbars="none">
-        <LinearLayout android:layout_width="wrap_content" android:layout_height="match_parent"
-            android:gravity="center_vertical" android:orientation="horizontal" android:paddingHorizontal="8dp">
-            <com.google.android.material.button.MaterialButton android:id="@+id/tabText" style="@style/ViewerTab" android:text="Texto Limpo"/>
-            <com.google.android.material.button.MaterialButton android:id="@+id/tabHtml" style="@style/ViewerTab" android:text="HTML Bruto"/>
-            <com.google.android.material.button.MaterialButton android:id="@+id/tabLinks" style="@style/ViewerTab" android:text="Links / JSON"/>
-            <com.google.android.material.button.MaterialButton android:id="@+id/tabConsole" style="@style/ViewerTab" android:text="Console JS"/>
-        </LinearLayout>
-    </HorizontalScrollView>
     <View android:layout_width="match_parent" android:layout_height="1dp" android:background="#E8EAED"/>
-    <ScrollView android:layout_width="match_parent" android:layout_height="0dp"
-        android:layout_weight="1" android:fillViewport="true">
-        <TextView android:id="@+id/contentView" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:fontFamily="monospace"
-            android:padding="16dp" android:text="Configure o servidor Lightpanda no menu."
-            android:textColor="@color/ink" android:textIsSelectable="true" android:textSize="13sp"/>
-    </ScrollView>
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:background="#FFFFFF">
+        <ImageView android:id="@+id/pageView" android:layout_width="match_parent"
+            android:layout_height="match_parent" android:adjustViewBounds="false"
+            android:scaleType="fitCenter" android:contentDescription="Página aberta no Chromium"/>
+    </FrameLayout>
     <TextView android:id="@+id/statusView" android:layout_width="match_parent"
         android:layout_height="32dp" android:background="@color/footer" android:gravity="center_vertical"
-        android:paddingHorizontal="12dp" android:text="Token de sessão não configurado"
+        android:paddingHorizontal="12dp" android:text="InfoAND Browser • Chromium"
         android:textColor="@color/muted" android:textSize="11sp"/>
 </LinearLayout>
