@@ -1,0 +1,22 @@
+[Unit]
+Description=InfoAND Remote Browser Plugin Gateway
+After=network.target infoand-browser-engine.service
+Wants=infoand-browser-engine.service
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/opt/infoand-browser-plugin
+EnvironmentFile=/etc/infoand-browser-plugin.env
+ExecStart=/usr/bin/node /opt/infoand-browser-plugin/server.js
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/log
+
+[Install]
+WantedBy=multi-user.target
