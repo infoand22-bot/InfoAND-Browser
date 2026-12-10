@@ -11,6 +11,7 @@ import java.util.concurrent.TimeUnit
 
 class ChromiumApiClient(base: String) {
     private val baseUrl = base.trimEnd('/')
+    private val apiToken = BuildConfig.INFOAND_BROWSER_API_TOKEN
     private val http = OkHttpClient.Builder()
         .connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(25, TimeUnit.SECONDS)
@@ -19,7 +20,10 @@ class ChromiumApiClient(base: String) {
 
     private suspend fun request(path: String, method: String = "GET", body: JSONObject? = null): String =
         withContext(Dispatchers.IO) {
-            val builder = Request.Builder().url(baseUrl + path).header("Accept", "application/json")
+            if (apiToken.isBlank()) error("Token mestre não foi configurado na compilação do aplicativo.")
+            val builder = Request.Builder().url(baseUrl + path)
+                .header("Accept", "application/json")
+                .header("Authorization", "Bearer $apiToken")
             if (method == "POST") builder.post((body ?: JSONObject()).toString().toRequestBody(jsonType))
             else builder.get()
             http.newCall(builder.build()).execute().use { response ->
