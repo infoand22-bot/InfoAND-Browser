@@ -62,11 +62,12 @@ img.addEventListener('pointerup',async e=>{
  if(!pointer)return;const p=pointer;pointer=null;
  const dx=e.clientX-p.x,dy=e.clientY-p.y;
  try{
-  if(Math.abs(dx)+Math.abs(dy)>12){await call('/scroll','POST',{x:Math.round(p.x),y:Math.round(p.y),deltaX:Math.round(-dx*2),deltaY:Math.round(-dy*2)})}
-  else{
-   const rect=img.getBoundingClientRect();
-   const x=Math.round((e.clientX-rect.left)*img.naturalWidth/rect.width);
-   const y=Math.round((e.clientY-rect.top)*img.naturalHeight/rect.height);
+  const rect=img.getBoundingClientRect();
+  const sx=img.naturalWidth/rect.width, sy=img.naturalHeight/rect.height;
+  const x=Math.round((e.clientX-rect.left)*sx), y=Math.round((e.clientY-rect.top)*sy);
+  if(Math.abs(dx)+Math.abs(dy)>12){
+   await call('/scroll','POST',{x,y,deltaX:Math.round(-dx*sx),deltaY:Math.round(-dy*sy)});
+  } else {
    await call('/click','POST',{x,y});
   }
   await refresh();
