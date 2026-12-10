@@ -1,19 +1,32 @@
-# InfoAND Browser — Android
+# InfoAND Browser AOSP — Android
 
-Navegador Android InfoAND com renderização remota pelo Chromium headless da VM, usando a API HTTP do InfoAND Browser. O APK recebe capturas PNG da página e encaminha navegação, cliques e rolagem ao Chromium via backend/CDP.
+Novo aplicativo independente inspirado no fluxo do navegador AOSP do Android 7.1.2. Mantém uma interface nativa leve no tablet e usa o Chromium headless remoto do INFOAND-VNIC como motor de renderização.
 
-## Compatibilidade
-- Min SDK 23 (Android 6+; inclui Android 7.1.2/API 25).
-- JDK 17 e Android SDK 35 para compilação.
-- Interface principal preserva a barra InfoAND; os painéis técnicos de texto, HTML, links e console foram removidos.
+## Identidade e compatibilidade
+- Pacote separado: `br.com.infoand.browser.aosp` (não substitui o Browser original nem o APK anterior).
+- Android 7.1.2 / API 25, ARM32 `armeabi-v7a`.
+- Min SDK 23; target SDK 28.
+- Tela de navegação remota com captura PNG, toques, rolagem, endereço e ações.
+- Recebe links via `ACTION_VIEW` e texto/URLs via `ACTION_SEND`, permitindo abrir links compartilhados pelo navegador original.
 
-## API esperada
-Base HTTPS: https://wequilibriobemestar.sytes.net/browser-api
-- POST /api/browser/navigate { "url": "https://..." }
-- GET /api/browser/screenshot -> { "ok": true, "format": "png", "data": "<base64>" }
-- GET /api/browser/state
-- POST /api/browser/click { "x": 0, "y": 0 }
-- POST /api/browser/scroll { "x": 0, "y": 0, "deltaX": 0, "deltaY": 0 }
-- POST /api/browser/back, /reload, /forward
+## Motor e conexão
+- Chromium remoto: serviço existente do INFOAND-VNIC.
+- Base HTTPS: `https://wequilibriobemestar.sytes.net/browser-api`.
+- API local do servidor: porta 3460; CDP permanece em loopback na porta 9222.
+- O cliente envia `Authorization: Bearer` usando o secret de compilação `INFOAND_BROWSER_API_TOKEN`.
+- O workflow injeta o secret durante a compilação; não registrar o valor do token em código, logs ou documentação.
 
-O prefixo `/browser-api/` é a rota HTTPS já existente e encaminha para o serviço local na porta 3460. O endpoint CDP 9222 permanece apenas em loopback na VM. A API administrativa usa Bearer token; não inserir esse segredo no APK. O proxy HTTPS deve autorizar o aplicativo e encaminhar a autenticação server-side antes de disponibilizar estas rotas ao cliente.
+## Rotas consumidas
+- `POST /api/browser/navigate`
+- `GET /api/browser/screenshot`
+- `GET /api/browser/state`
+- `POST /api/browser/click`
+- `POST /api/browser/scroll`
+- `POST /api/browser/back`, `/reload`, `/forward`
+- `POST /api/browser/private`
+
+## Compilação
+GitHub Actions executa `gradle assembleDebug` e publica o artefato `infoand-browser-debug`. O pacote AOSP tem applicationId próprio para coexistir com o APK anterior.
+
+## Limitações conhecidas
+A imagem da página é renderizada no servidor e exibida no tablet. Favoritos e histórico ficam no armazenamento local do app. As guias atuais são controles locais da interface e ainda não representam sessões Chromium independentes no backend. Downloads, áudio/vídeo interativo e microfone precisam de endpoints específicos no backend antes de serem anunciados como suportados.
