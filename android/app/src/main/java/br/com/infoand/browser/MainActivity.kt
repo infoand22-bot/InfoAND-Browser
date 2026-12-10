@@ -28,6 +28,7 @@ class MainActivity : AppCompatActivity() {
     private var activeTab = 0
     private var data = LightpandaCdpClient.PageData("", "", "[]", "")
     private var connected = false
+    private var sessionToken = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -59,25 +60,23 @@ class MainActivity : AppCompatActivity() {
             prefs.edit()
                 .putString("host", if (migrateOldDirectEndpoint) DEFAULT_HOST else oldHost)
                 .putString("port", if (migrateOldDirectEndpoint) DEFAULT_PORT else oldPort)
-                .putString("token", prefs.getString("token", "").orEmpty())
                 .apply()
         }
-        status.text = "Conectando ao Lightpanda…"
-        output.text = "Iniciando conexão automática com o servidor InfoAND."
-        connect()
+        status.text = "Aguardando autenticação manual"
+        output.text = "InfoAND Browser\n\nAutentique-se para conectar ao servidor e começar a navegar."
     }
 
     private fun menu(anchor: View) {
         PopupMenu(this, anchor).apply {
-            menu.add("Configurações do servidor")
+            menu.add("Autenticar / conectar")
             menu.add("Reconectar")
             menu.add("Sobre")
             setOnMenuItemClickListener {
                 when (it.title.toString()) {
-                    "Configurações do servidor" -> settings()
+                    "Autenticar / conectar" -> settings()
                     "Reconectar" -> connect()
                     "Sobre" -> AlertDialog.Builder(this@MainActivity).setTitle("InfoAND Browser")
-                        .setMessage("Cliente headless para Lightpanda via CDP. A conexão é iniciada automaticamente; não é necessário fazer login no servidor.")
+                        .setMessage("Cliente InfoAND Browser para Lightpanda via CDP. A conexão exige autenticação manual com o token fornecido pelo administrador.")
                         .setPositiveButton("OK", null).show()
                 }
                 true
@@ -105,8 +104,8 @@ class MainActivity : AppCompatActivity() {
             "wequilibriobemestar.sytes.net", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
         val port = field("Porta", prefs.getString("port", DEFAULT_PORT) ?: DEFAULT_PORT,
             DEFAULT_PORT, InputType.TYPE_CLASS_NUMBER)
-        val token = field("Token de conexão", prefs.getString("token", "").orEmpty(),
-            "Token configurado no servidor", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        val token = field("Token de autenticação (obrigatório)", "",
+            "Cole aqui seu token de acesso", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
 
         val dialog = AlertDialog.Builder(this).setTitle("Servidor Lightpanda").setView(panel)
             .setNegativeButton("Cancelar", null)
@@ -118,16 +117,17 @@ class MainActivity : AppCompatActivity() {
                 val p = port.text.toString().trim()
                 if (h.isBlank()) { host.error = "Informe o host ou IP"; return@setOnClickListener }
                 if (p.toIntOrNull() !in 1..65535) { port.error = "Porta inválida"; return@setOnClickListener }
-                prefs.edit().putString("host", h).putString("port", p)
-                    .putString("token", token.text.toString().trim()).apply()
+                if (token.text.toString().trim().isBlank()) { token.error = "A autenticação manual é obrigatória"; return@setOnClickListener }
+                prefs.edit().putString("host", h).putString("port", p).apply()
+                sessionToken = token.text.toString().trim()
                 dialog.dismiss()
                 connect()
             }
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                prefs.edit().putString("host", DEFAULT_HOST).putString("port", DEFAULT_PORT)
-                    .putString("token", "").apply()
-                dialog.dismiss()
-                connect()
+                prefs.edit().putString("host", DEFAULT_HOST).putString("port", DEFAULT_PORT).apply()
+                host.setText(DEFAULT_HOST)
+                port.setText(DEFAULT_PORT)
+                token.setText("")
             }
         }
         dialog.show()
@@ -141,7 +141,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun connect() {
         val endpoint = serverEndpoint()
-        val token = prefs.getString("token", "").orEmpty()
+        val token = sessionToken
+        if (token.isBlank()) {
+            status.text = "Autenticação necessária"
+            output.text = "Abra o menu e selecione Autenticar / conectar."
+            return
+        }
         connected = false
         status.text = "Conectando a ${endpoint.removePrefix("wss://").removePrefix("ws://")}…"
         lifecycleScope.launch {
