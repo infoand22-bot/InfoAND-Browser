@@ -8,7 +8,7 @@ Navegador Android InfoAND com renderização remota pelo Chromium headless da VM
 - Interface principal preserva a barra InfoAND; os painéis técnicos de texto, HTML, links e console foram removidos.
 
 ## API esperada
-Base HTTPS: https://wequilibriobemestar.sytes.net
+Base HTTPS: https://wequilibriobemestar.sytes.net/browser-api
 - POST /api/browser/navigate { "url": "https://..." }
 - GET /api/browser/screenshot -> { "ok": true, "format": "png", "data": "<base64>" }
 - GET /api/browser/state
@@ -16,4 +16,4 @@ Base HTTPS: https://wequilibriobemestar.sytes.net
 - POST /api/browser/scroll { "x": 0, "y": 0, "deltaX": 0, "deltaY": 0 }
 - POST /api/browser/back, /reload, /forward
 
-O endpoint CDP 9222 permanece apenas em loopback na VM. A API administrativa usa Bearer token; não inserir esse segredo no APK. O proxy HTTPS deve autorizar o aplicativo e encaminhar a autenticação server-side antes de disponibilizar estas rotas ao cliente.
+O prefixo `/browser-api/` é a rota HTTPS já existente e encaminha para o serviço local na porta 3460. O endpoint CDP 9222 permanece apenas em loopback na VM. A API administrativa usa Bearer token; não inserir esse segredo no APK. O proxy HTTPS deve autorizar o aplicativo e encaminhar a autenticação server-side antes de disponibilizar estas rotas ao cliente.
