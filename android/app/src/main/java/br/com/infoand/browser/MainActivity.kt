@@ -82,6 +82,24 @@ class MainActivity : AppCompatActivity() {
             }
         }
         showHome()
+        openExternalIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openExternalIntent(intent)
+    }
+
+    private fun openExternalIntent(source: Intent?) {
+        val sharedText = if (source?.action == Intent.ACTION_SEND) {
+            source.getStringExtra(Intent.EXTRA_TEXT)
+        } else null
+        val incoming = source?.dataString ?: sharedText
+        if (!incoming.isNullOrBlank()) {
+            address.setText(incoming.trim())
+            navigate()
+        }
     }
 
     private fun safeLaunch(block: suspend () -> Unit) {
