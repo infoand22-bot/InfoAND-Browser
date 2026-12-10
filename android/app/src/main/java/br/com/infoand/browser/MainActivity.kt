@@ -65,7 +65,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
         status.text = "InfoAND Browser • Chromium remoto"
-        page.setImageResource(android.R.drawable.ic_menu_view)
+        page.setImageDrawable(null)
+        page.setBackgroundColor(android.graphics.Color.WHITE)
     }
 
     private fun toPageX(x: Float): Int = (x / page.width.coerceAtLeast(1) * screenshotWidth).toInt().coerceIn(0, screenshotWidth)
@@ -135,7 +136,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun home() {
         address.setText("")
-        page.setImageResource(android.R.drawable.ic_menu_view)
+        page.setImageDrawable(null)
+        page.setBackgroundColor(android.graphics.Color.WHITE)
         status.text = "InfoAND Browser"
     }
 
