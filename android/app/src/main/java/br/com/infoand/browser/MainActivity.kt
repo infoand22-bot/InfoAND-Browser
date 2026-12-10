@@ -35,7 +35,7 @@ class MainActivity : AppCompatActivity() {
         address = findViewById(R.id.addressBar)
         page = findViewById(R.id.pageView)
         status = findViewById(R.id.statusView)
-        api = ChromiumApiClient("https://wequilibriobemestar.sytes.net")
+        api = ChromiumApiClient("https://wequilibriobemestar.sytes.net/browser-api")
         findViewById<ImageButton>(R.id.btnMenu).setOnClickListener { showMenu(it) }
         findViewById<ImageButton>(R.id.btnSearch).setOnClickListener { navigate() }
         findViewById<ImageButton>(R.id.btnBack).setOnClickListener { back() }
