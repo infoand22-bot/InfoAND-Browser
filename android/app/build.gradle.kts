@@ -2,7 +2,13 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+val browserApiToken = providers.gradleProperty("INFOAND_BROWSER_API_TOKEN")
+    .orElse(providers.environmentVariable("INFOAND_BROWSER_API_TOKEN"))
+    .getOrElse("")
+val escapedBrowserApiToken = browserApiToken.replace("\\", "\\\\").replace("\"", "\\\"")
+
 android {
+    buildFeatures { buildConfig = true }
     namespace = "br.com.infoand.browser"
     compileSdk = 35
     defaultConfig {
@@ -11,6 +17,7 @@ android {
         targetSdk = 28
         versionCode = 1
         versionName = "1.0.0"
+        buildConfigField("String", "INFOAND_BROWSER_API_TOKEN", "\"$escapedBrowserApiToken\"")
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
