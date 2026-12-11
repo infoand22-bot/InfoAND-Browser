@@ -19,8 +19,9 @@ if (!ALLOWED_IPS.size) throw new Error('Configure INFOAND_BROWSER_PLUGIN_ALLOWED
 
 const allowedRoutes = new Set([
   '/api/browser/navigate', '/api/browser/screenshot', '/api/browser/state',
-  '/api/browser/click', '/api/browser/scroll', '/api/browser/back',
-  '/api/browser/reload', '/api/browser/forward', '/api/browser/private'
+  '/api/browser/click', '/api/browser/scroll', '/api/browser/touch',
+  '/api/browser/key', '/api/browser/text', '/api/browser/back',
+  '/api/browser/reload', '/api/browser/forward'
 ]);
 
 function send(res, code, body, type='application/json; charset=utf-8') {
