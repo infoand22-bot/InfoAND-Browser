@@ -3,7 +3,7 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:allowBackup="false"
-        android:label="InfoAND Browser AOSP"
+        android:label="InfoAND Browser"
         android:theme="@style/Theme.InfoANDBrowser"
         android:usesCleartextTraffic="false">
         <activity
