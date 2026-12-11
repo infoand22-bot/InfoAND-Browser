@@ -52,7 +52,7 @@ class MainActivity : AppCompatActivity() {
         address = findViewById(R.id.addressBar)
         page = findViewById(R.id.pageView)
         status = findViewById(R.id.statusView)
-        api = ChromiumApiClient("https://infoand.sytes.net/browser-api")
+        api = ChromiumApiClient("https://wequilibriobemestar.sytes.net/browser-api")
         loadSavedData()
         tabs.add(null)
         findViewById<ImageButton>(R.id.btnMenu).setOnClickListener { showMenu() }
