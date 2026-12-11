@@ -4,78 +4,57 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#142235">
-<title>InfoAND Remote Browser</title>
+<title>InfoAND Browser</title>
 <style>
-:root{color-scheme:dark;--navy:#142235;--navy2:#1b3048;--cyan:#28c5d8;--lime:#b6ed67}
+:root{--navy:#142235;--navy2:#1b3048;--cyan:#28c5d8;--lime:#b6ed67}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:var(--navy);color:#f5f8fc;font:16px Arial,sans-serif;overflow:hidden}
-header{height:58px;padding:8px;display:flex;gap:6px;align-items:center;background:var(--navy2)}
-button{border:0;border-radius:8px;background:#29435d;color:white;min-width:42px;height:40px;font-size:18px}
-button:active{background:var(--cyan);color:#102030}
-form{display:flex;gap:6px;flex:1;min-width:0}
-input{min-width:0;flex:1;border:1px solid #49627b;border-radius:8px;background:#fff;color:#142235;padding:0 10px;font-size:16px}
-#go{background:var(--lime);color:#142235;font-weight:bold;padding:0 14px}
-#status{height:24px;padding:3px 10px;font-size:12px;color:#b9c8d7;background:#101d2c}
-main{height:calc(100% - 82px);display:flex;align-items:center;justify-content:center;overflow:hidden;background:#0c1420;touch-action:pan-y}
-#page{display:block;max-width:100%;max-height:100%;object-fit:contain;touch-action:none;user-select:none;-webkit-user-drag:none}
-#hint{position:absolute;bottom:8px;left:8px;right:8px;text-align:center;font-size:11px;color:#b9c8d7;pointer-events:none;text-shadow:0 1px 3px #000}
+header{min-height:54px;padding:6px;display:flex;gap:5px;align-items:center;background:var(--navy2)}
+button{border:0;border-radius:7px;background:#29435d;color:white;min-width:38px;height:38px;font-size:18px}
+form{display:flex;gap:5px;flex:1;min-width:0}input{min-width:0;flex:1;border:1px solid #49627b;border-radius:7px;background:#fff;color:#142235;padding:0 9px;font-size:16px}
+#go{background:var(--lime);color:#142235;font-weight:bold;padding:0 12px}
+#status{height:23px;padding:4px 9px;font-size:11px;color:#c6d3df;background:#101d2c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tools{height:42px;display:flex;gap:5px;padding:2px 6px;background:var(--navy2)}#tools input{font-size:15px}
+main{height:calc(100% - 119px);display:flex;align-items:center;justify-content:center;overflow:hidden;background:#0c1420}
+#page{display:block;max-width:100%;max-height:100%;object-fit:contain;user-select:none;-webkit-user-drag:none}
 </style>
 </head>
 <body>
 <header>
-<button id="back" aria-label="Voltar">‹</button>
-<button id="reload" aria-label="Atualizar">↻</button>
-<form id="nav"><input id="url" type="url" autocapitalize="off" autocomplete="url" spellcheck="false" placeholder="Digite um endereço"/><button id="go" type="submit">Ir</button></form>
+<button id="back" title="Voltar">‹</button><button id="forward" title="Avançar">›</button><button id="reload" title="Atualizar">↻</button>
+<form id="nav"><input id="url" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Endereço ou pesquisa"><button id="go" type="submit">Ir</button></form>
 </header>
 <div id="status">Conectando ao Chromium remoto…</div>
-<main id="viewport"><img id="page" alt="Página renderizada pelo Chromium remoto"/><div id="hint">Toque para clicar • Arraste para rolar</div></main>
+<div id="tools"><input id="pageText" type="text" placeholder="Texto para a página remota"><button id="sendText">Enviar</button><button id="enter" title="Enter">↵</button></div>
+<main id="viewport"><img id="page" alt="Página exibida pelo Chromium remoto"></main>
 <script>
 (function(){
 'use strict';
-const api='/browser-plugin-api/api/browser';
-const img=document.getElementById('page'), urlInput=document.getElementById('url'), status=document.getElementById('status'), viewport=document.getElementById('viewport');
-let busy=false, lastUrl='', pointer=null, pollTimer=0;
-const say=t=>status.textContent=t;
-async function call(path,method='GET',body){
- const r=await fetch(api+path,{method,headers:{'Accept':'application/json','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store'});
- const raw=await r.text(); let data={}; try{data=raw?JSON.parse(raw):{}}catch(_){throw new Error('Resposta inválida da API ('+r.status+')')}
- if(!r.ok)throw new Error(data.error||('HTTP '+r.status));
- return data;
+var api='/browser-plugin-api/api/browser',img=document.getElementById('page'),urlInput=document.getElementById('url'),status=document.getElementById('status'),textInput=document.getElementById('pageText');
+var busy=false,gesture=null,lastRefresh=0;
+function say(s){status.textContent=s}
+function call(path,method,body){
+ return fetch(api+path,{method:method||'GET',headers:{'Accept':'application/json','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store'}).then(function(r){return r.text().then(function(t){var d={};try{d=t?JSON.parse(t):{}}catch(e){throw Error('Resposta inválida da API: '+r.status)}if(!r.ok)throw Error(d.error||('HTTP '+r.status));return d})})
 }
-function normalize(v){v=(v||'').trim();if(!v)return '';if(!/^https?:\/\//i.test(v)){if(v.includes('.')&&!v.includes(' '))v='https://'+v;else v='https://www.google.com/search?q='+encodeURIComponent(v)}return v}
-async function navigate(v){const target=normalize(v);if(!target)return;urlInput.value=target;say('Abrindo no Chromium remoto…');await call('/navigate','POST',{url:target});await refresh();say('Conectado • '+target)}
-async function refresh(){
- if(busy)return;busy=true;
- try{
-  const [state,shot]=await Promise.all([call('/state'),call('/screenshot')]);
-  if(state&&state.url){lastUrl=state.url;if(document.activeElement!==urlInput)urlInput.value=state.url}
-  if(shot.data){img.src='data:image/png;base64,'+shot.data}
-  say('Chromium remoto conectado'+(state.title?' • '+state.title:''));
- }catch(e){say('Falha na conexão: '+e.message)}
- finally{busy=false}
+function normalize(v){v=(v||'').trim();if(!v)return '';if(!/^https?:\/\//i.test(v)){if(v.indexOf('.')!==-1&&v.indexOf(' ')===-1)v='https://'+v;else v='https://www.google.com/search?q='+encodeURIComponent(v)}return v}
+function navigate(v){var target=normalize(v);if(!target)return;urlInput.value=target;say('Abrindo página…');return call('/navigate','POST',{url:target}).then(refresh)}
+function refresh(){
+ if(busy||document.hidden)return Promise.resolve();busy=true;
+ return Promise.all([call('/state'),call('/screenshot')]).then(function(a){var s=a[0],p=a[1];if(s.url&&document.activeElement!==urlInput)urlInput.value=s.url;if(p.data)img.src='data:image/png;base64,'+p.data;say('Remoto ativo'+(s.title?' • '+s.title:''))}).catch(function(e){say('Falha: '+e.message)}).then(function(){busy=false;lastRefresh=Date.now()})
 }
-document.getElementById('nav').addEventListener('submit',e=>{e.preventDefault();navigate(urlInput.value).catch(x=>say(x.message))});
-document.getElementById('back').addEventListener('click',()=>call('/back','POST',{}).then(refresh).catch(e=>say(e.message)));
-document.getElementById('reload').addEventListener('click',()=>call('/reload','POST',{}).then(refresh).catch(e=>say(e.message)));
-img.addEventListener('load',()=>{});
-img.addEventListener('pointerdown',e=>{if(!img.naturalWidth)return;pointer={x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,moved:false};img.setPointerCapture(e.pointerId)});
-img.addEventListener('pointerup',async e=>{
- if(!pointer)return;const p=pointer;pointer=null;
- const dx=e.clientX-p.x,dy=e.clientY-p.y;
- try{
-  const rect=img.getBoundingClientRect();
-  const sx=img.naturalWidth/rect.width, sy=img.naturalHeight/rect.height;
-  const x=Math.round((e.clientX-rect.left)*sx), y=Math.round((e.clientY-rect.top)*sy);
-  if(Math.abs(dx)+Math.abs(dy)>12){
-   await call('/scroll','POST',{x,y,deltaX:Math.round(-dx*sx),deltaY:Math.round(-dy*sy)});
-  } else {
-   await call('/click','POST',{x,y});
-  }
-  await refresh();
- }catch(err){say(err.message)}
-});
-img.addEventListener('pointercancel',()=>pointer=null);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
-refresh();pollTimer=setInterval(refresh,1800);
+function coords(t){var r=img.getBoundingClientRect();return{x:Math.max(0,Math.min(10000,Math.round((t.clientX-r.left)/r.width*10000))),y:Math.max(0,Math.min(10000,Math.round((t.clientY-r.top)/r.height*10000)))}}
+function touch(phase,t){var c=coords(t);return call('/touch','POST',{phase:phase,x:c.x,y:c.y})}
+document.getElementById('nav').addEventListener('submit',function(e){e.preventDefault();navigate(urlInput.value).catch(function(x){say(x.message)})});
+document.getElementById('back').onclick=function(){call('/back','POST',{}).then(refresh).catch(function(e){say(e.message)})};
+document.getElementById('forward').onclick=function(){call('/forward','POST',{}).then(refresh).catch(function(e){say(e.message)})};
+document.getElementById('reload').onclick=function(){call('/reload','POST',{}).then(refresh).catch(function(e){say(e.message)})};
+document.getElementById('sendText').onclick=function(){var v=textInput.value;if(!v)return;call('/text','POST',{text:v}).then(function(){textInput.value='';refresh()}).catch(function(e){say(e.message)})};
+document.getElementById('enter').onclick=function(){call('/key','POST',{key:'Enter'}).then(refresh).catch(function(e){say(e.message)})};
+img.addEventListener('touchstart',function(e){if(!e.touches.length)return;e.preventDefault();gesture={x:e.touches[0].clientX,y:e.touches[0].clientY};touch('start',e.touches[0]).catch(function(x){say(x.message)})},{passive:false});
+img.addEventListener('touchmove',function(e){if(!gesture||!e.touches.length)return;e.preventDefault();touch('move',e.touches[0]).catch(function(x){say(x.message)})},{passive:false});
+function endTouch(e){if(!gesture)return;e.preventDefault();var t=e.changedTouches&&e.changedTouches[0];gesture=null;call('/touch','POST',{phase:'end'}).then(refresh).catch(function(x){say(x.message)})}
+img.addEventListener('touchend',endTouch,{passive:false});img.addEventListener('touchcancel',function(){gesture=null;call('/touch','POST',{phase:'cancel'}).catch(function(){})});
+document.addEventListener('visibilitychange',function(){if(!document.hidden)refresh()});
+refresh();window.setInterval(function(){if(Date.now()-lastRefresh>2800)refresh()},3000);
 })();
 </script>
 </body>
