@@ -25,7 +25,7 @@ Requer Node.js 18+ (usa fetch nativo). Nenhuma dependência npm adicional.
 
 ## Rotas consumidas
 
-`POST /api/browser/navigate`, `GET /api/browser/screenshot`, `GET /api/browser/state`, `POST /api/browser/click`, `POST /api/browser/scroll`, `POST /api/browser/back`, `POST /api/browser/reload`, `POST /api/browser/forward`.
+`POST /api/browser/navigate`, `GET /api/browser/screenshot`, `GET /api/browser/state`, `POST /api/browser/touch`, `POST /api/browser/key`, `POST /api/browser/text`, `POST /api/browser/back`, `POST /api/browser/reload`, `POST /api/browser/forward`.
 
 ## Limitações honestas
 
