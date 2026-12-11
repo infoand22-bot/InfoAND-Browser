@@ -17,6 +17,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -42,6 +44,7 @@ class MainActivity : AppCompatActivity() {
     private var downY = 0f
     private var moved = false
     private var lastBitmap: Bitmap? = null
+    private val captureMutex = Mutex()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,7 +52,7 @@ class MainActivity : AppCompatActivity() {
         address = findViewById(R.id.addressBar)
         page = findViewById(R.id.pageView)
         status = findViewById(R.id.statusView)
-        api = ChromiumApiClient("https://wequilibriobemestar.sytes.net/browser-api")
+        api = ChromiumApiClient("https://infoand.sytes.net/browser-api")
         loadSavedData()
         tabs.add(null)
         findViewById<ImageButton>(R.id.btnMenu).setOnClickListener { showMenu() }
@@ -152,23 +155,32 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private suspend fun capture() {
+    private suspend fun capture() = captureMutex.withLock {
         val bytes = api.screenshot()
         val options = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 }
         val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
             ?: error("O servidor não retornou uma imagem PNG válida")
+        if (isFinishing || isDestroyed) {
+            bitmap.recycle()
+            return@withLock
+        }
         screenshotWidth = bitmap.width.coerceAtLeast(1)
         screenshotHeight = bitmap.height.coerceAtLeast(1)
+
+        // Detach the old drawable before recycling its bitmap. This avoids
+        // Canvas drawing a bitmap that was recycled during a refresh.
         val previous = lastBitmap
+        page.setImageDrawable(null)
         lastBitmap = bitmap
         page.setImageBitmap(bitmap)
         if (previous != null && previous !== bitmap && !previous.isRecycled) previous.recycle()
+
         val state = api.state()
         if (state != null) {
             if (state.first.isNotBlank()) currentUrl = state.first
             if (state.second.isNotBlank()) currentTitle = state.second
             if (currentUrl != "about:blank") address.setText(currentUrl)
-            if (!privateMode) tabs[selectedTab] = currentUrl
+            if (!privateMode && tabs.isNotEmpty()) tabs[selectedTab] = currentUrl
         }
         status.text = if (privateMode) "Modo privado • sessão temporária" else "Conectado • navegador remoto"
     }
@@ -226,6 +238,8 @@ class MainActivity : AppCompatActivity() {
     private fun showHome() {
         address.setText("")
         page.setImageDrawable(null)
+        lastBitmap?.let { if (!it.isRecycled) it.recycle() }
+        lastBitmap = null
         page.setBackgroundColor(Color.WHITE)
         status.text = "InfoAND Browser"
     }
@@ -392,6 +406,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         refreshJob?.cancel()
+        page.setImageDrawable(null)
         lastBitmap?.let { if (!it.isRecycled) it.recycle() }
         lastBitmap = null
         super.onDestroy()
