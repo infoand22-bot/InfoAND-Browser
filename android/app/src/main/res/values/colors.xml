@@ -1,7 +1,7 @@
 <resources>
     <color name="navy">#142235</color>
-    <color name="amber">#B6ED67</color>
-    <color name="pink">#28C5D8</color>
+    <color name="lime">#B6ED67</color>
+    <color name="cyan">#28C5D8</color>
     <color name="field">#F3F6FA</color>
     <color name="footer">#F3F6FA</color>
     <color name="white">#FFFFFF</color>
