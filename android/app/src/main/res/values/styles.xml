@@ -3,7 +3,7 @@
         <item name="colorPrimary">@color/navy</item>
         <item name="colorPrimaryVariant">@color/navy</item>
         <item name="colorOnPrimary">@color/white</item>
-        <item name="colorSecondary">@color/pink</item>
+        <item name="colorSecondary">@color/cyan</item>
         <item name="android:fontFamily">sans</item>
         <item name="android:statusBarColor">@color/navy</item>
         <item name="android:navigationBarColor">@color/navy</item>
