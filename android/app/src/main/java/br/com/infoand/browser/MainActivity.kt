@@ -1,7 +1,6 @@
 package br.com.infoand.browser
 
 import android.content.Intent
-import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -33,7 +32,6 @@ class MainActivity : AppCompatActivity() {
     private val history = mutableListOf<String>()
     private val tabs = mutableListOf<String?>()
     private var selectedTab = 0
-    private var changingTab = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -185,7 +183,7 @@ class MainActivity : AppCompatActivity() {
             main{text-align:center}h1{margin:0;font-size:30px}b{color:#f5a623}p{color:#68778a}</style></head>
             <body><main><h1>InfoAND <b>Browser</b></h1><p>Pesquise ou digite um endereço para navegar.</p></main></body></html>
         """.trimIndent()
-        page.loadDataWithBaseURL("https://infoand.local/", html, "text/html", "UTF-8", null)
+        page.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
     }
 
     private fun newTab() {
@@ -202,10 +200,8 @@ class MainActivity : AppCompatActivity() {
                 selectedTab = which
                 val url = tabs[which]
                 if (url.isNullOrBlank()) home() else {
-                    changingTab = true
                     currentUrl = url
                     page.loadUrl(url)
-                    changingTab = false
                 }
             }
             .setPositiveButton("Nova guia") { _, _ -> newTab() }
