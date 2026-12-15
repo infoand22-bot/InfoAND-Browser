@@ -1,22 +1,22 @@
 package br.com.infoand.browser
 
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Color
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
-import android.view.Gravity
-import android.view.MotionEvent
-import android.view.View
 import android.view.ViewGroup
-import android.widget.*
+import android.webkit.CookieManager
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.EditText
+import android.widget.ImageButton
+import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -24,23 +24,14 @@ class MainActivity : AppCompatActivity() {
     private data class Favorite(val title: String, val url: String)
 
     private lateinit var address: EditText
-    private lateinit var page: ImageView
+    private lateinit var page: WebView
     private lateinit var status: TextView
-    private lateinit var api: ChromiumApiClient
-    private var refreshJob: Job? = null
     private var currentUrl = "about:blank"
     private var currentTitle = "Nova guia"
-    private var screenshotWidth = 1280
-    private var screenshotHeight = 800
     private val favorites = mutableListOf<Favorite>()
     private val history = mutableListOf<String>()
     private val tabs = mutableListOf<String?>()
     private var selectedTab = 0
-    private var operationRunning = false
-    private var downX = 0f
-    private var downY = 0f
-    private var moved = false
-    private var lastBitmap: Bitmap? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,126 +39,135 @@ class MainActivity : AppCompatActivity() {
         address = findViewById(R.id.addressBar)
         page = findViewById(R.id.pageView)
         status = findViewById(R.id.statusView)
-        api = ChromiumApiClient("https://wequilibriobemestar.sytes.net/browser-api")
+        configureWebView()
         loadSavedData()
         tabs.add(null)
+
         findViewById<ImageButton>(R.id.btnMenu).setOnClickListener { showMenu() }
         findViewById<ImageButton>(R.id.btnSearch).setOnClickListener { navigate() }
-        findViewById<ImageButton>(R.id.btnBack).setOnClickListener { runBrowserAction("back") }
+        findViewById<ImageButton>(R.id.btnBack).setOnClickListener { goBack() }
         findViewById<ImageButton>(R.id.btnReload).setOnClickListener { reload() }
         findViewById<ImageButton>(R.id.btnHome).setOnClickListener { home() }
         address.setOnEditorActionListener { _, _, _ -> navigate(); true }
-        page.setOnTouchListener { _, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { downX = event.x; downY = event.y; moved = false; true }
-                MotionEvent.ACTION_MOVE -> {
-                    if (kotlin.math.abs(event.y - downY) > 8 || kotlin.math.abs(event.x - downX) > 8) moved = true
-                    true
-                }
-                MotionEvent.ACTION_UP -> {
-                    val x = toPageX(event.x)
-                    val y = toPageY(event.y)
-                    val dx = (downX - event.x) * 2.2f
-                    val dy = (downY - event.y) * 2.2f
-                    safeLaunch {
-                        if (moved) api.scroll(x, y, dx.toInt(), dy.toInt()) else api.click(x, y)
-                        delay(300)
-                        capture()
-                    }
-                    true
-                }
-                else -> true
-            }
-        }
         showHome()
     }
 
-    private fun safeLaunch(block: suspend () -> Unit) {
-        lifecycleScope.launch {
-            try { block() }
-            catch (e: Exception) { if (!isFinishing && !isDestroyed) showError(e) }
+    @Suppress("SetJavaScriptEnabled")
+    private fun configureWebView() {
+        page.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            databaseEnabled = true
+            loadsImagesAutomatically = true
+            javaScriptCanOpenWindowsAutomatically = false
+            setSupportMultipleWindows(false)
+            cacheMode = WebSettings.LOAD_DEFAULT
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            allowFileAccess = false
+            allowContentAccess = true
+            userAgentString = WebSettings.getDefaultUserAgent(this@MainActivity)
         }
-    }
-
-    private fun toPageX(x: Float): Int = (x / page.width.coerceAtLeast(1) * screenshotWidth).toInt().coerceIn(0, screenshotWidth - 1)
-    private fun toPageY(y: Float): Int = (y / page.height.coerceAtLeast(1) * screenshotHeight).toInt().coerceIn(0, screenshotHeight - 1)
-
-    private fun normalize(input: String): String {
-        val s = input.trim()
-        if (s.startsWith("http://", true) || s.startsWith("https://", true)) return s
-        return if (s.contains(".") && !s.contains(" ")) "https://$s"
-        else "https://www.google.com/search?q=" + java.net.URLEncoder.encode(s, "UTF-8")
-    }
-
-    private fun navigate() {
-        if (operationRunning) return
-        val raw = address.text?.toString()?.trim().orEmpty()
-        if (raw.isBlank()) return
-        val target = normalize(raw)
-        operationRunning = true
-        status.text = "Abrindo página…"
-        safeLaunch {
-            try {
-                api.navigate(target)
-                currentUrl = target
-                currentTitle = target
-                tabs[selectedTab] = target
-                if (history.lastOrNull() != target) history.add(target)
-                saveHistory()
-                capture()
-                startRefresh()
-            } finally { operationRunning = false }
+        CookieManager.getInstance().setAcceptCookie(true)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(page, true)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            page.settings.safeBrowsingEnabled = true
         }
-    }
+        page.webChromeClient = object : WebChromeClient() {
+            override fun onReceivedTitle(view: WebView?, title: String?) {
+                if (!title.isNullOrBlank()) currentTitle = title
+            }
 
-    private fun startRefresh() {
-        refreshJob?.cancel()
-        refreshJob = lifecycleScope.launch {
-            while (isActive) {
-                delay(2500)
-                try { capture() } catch (_: Exception) { /* mantém a última imagem exibida */ }
+            override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                status.text = if (newProgress < 100) "Carregando página • $newProgress%" else "Página carregada"
+            }
+        }
+        page.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val uri = request.url
+                val scheme = uri.scheme?.lowercase()
+                if (scheme == "http" || scheme == "https") return false
+                return openExternal(uri)
+            }
+
+            @Suppress("DEPRECATION")
+            override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
+                val uri = Uri.parse(url)
+                val scheme = uri.scheme?.lowercase()
+                if (scheme == "http" || scheme == "https") return false
+                return openExternal(uri)
+            }
+
+            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                if (!url.isNullOrBlank()) {
+                    currentUrl = url
+                    address.setText(url)
+                    tabs[selectedTab] = url
+                }
+                status.text = "Carregando página…"
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                if (!url.isNullOrBlank()) {
+                    currentUrl = url
+                    address.setText(url)
+                    tabs[selectedTab] = url
+                    if (url.startsWith("http")) {
+                        if (history.lastOrNull() != url) history.add(url)
+                        saveHistory()
+                    }
+                }
+                status.text = "InfoAND Browser • Página real"
+            }
+
+            override fun onReceivedError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                error: android.webkit.WebResourceError?
+            ) {
+                if (request?.isForMainFrame == true) {
+                    status.text = "Falha ao carregar página"
+                    Toast.makeText(this@MainActivity, error?.description ?: "Erro de navegação", Toast.LENGTH_LONG).show()
+                }
             }
         }
     }
 
-    private suspend fun capture() {
-        val bytes = api.screenshot()
-        val options = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 }
-        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
-            ?: error("O servidor não retornou uma imagem PNG válida")
-        screenshotWidth = bitmap.width.coerceAtLeast(1)
-        screenshotHeight = bitmap.height.coerceAtLeast(1)
-        val previous = lastBitmap
-        lastBitmap = bitmap
-        page.setImageBitmap(bitmap)
-        if (previous != null && previous !== bitmap && !previous.isRecycled) previous.recycle()
-        val state = api.state()
-        if (state != null) {
-            if (state.first.isNotBlank()) currentUrl = state.first
-            if (state.second.isNotBlank()) currentTitle = state.second
-            if (currentUrl != "about:blank") address.setText(currentUrl)
-            tabs[selectedTab] = currentUrl
+    private fun openExternal(uri: Uri): Boolean {
+        return try {
+            startActivity(Intent(Intent.ACTION_VIEW, uri))
+            true
+        } catch (_: Exception) {
+            Toast.makeText(this, "Não há aplicativo para abrir este endereço.", Toast.LENGTH_SHORT).show()
+            true
         }
-        status.text = "Conectado • Chromium remoto"
     }
 
-    private fun showError(e: Throwable) {
-        status.text = "Não foi possível concluir a ação"
-        val message = e.message?.take(220) ?: "Erro de conexão com o navegador remoto."
-        Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
+    private fun normalize(input: String): String {
+        val value = input.trim()
+        if (value.startsWith("http://", true) || value.startsWith("https://", true)) return value
+        return if (value.contains(".") && !value.contains(" ")) "https://$value"
+        else "https://www.google.com/search?q=" + java.net.URLEncoder.encode(value, "UTF-8")
     }
 
-    private fun runBrowserAction(action: String) {
-        safeLaunch { api.action(action); delay(350); capture() }
+    private fun navigate() {
+        val raw = address.text?.toString()?.trim().orEmpty()
+        if (raw.isBlank()) return
+        val target = normalize(raw)
+        currentUrl = target
+        tabs[selectedTab] = target
+        page.loadUrl(target)
+    }
+
+    private fun goBack() {
+        if (page.canGoBack()) page.goBack() else home()
     }
 
     private fun reload() {
         if (currentUrl == "about:blank") return
-        runBrowserAction("reload")
+        page.reload()
     }
 
     private fun home() {
-        refreshJob?.cancel()
         currentUrl = "about:blank"
         currentTitle = "Nova guia"
         if (tabs.isNotEmpty()) tabs[selectedTab] = null
@@ -176,9 +176,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun showHome() {
         address.setText("")
-        page.setImageDrawable(null)
-        page.setBackgroundColor(Color.WHITE)
         status.text = "InfoAND Browser"
+        val html = """
+            <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+            <style>body{margin:0;background:#f3f6fa;color:#142235;font-family:Arial,sans-serif;display:grid;place-items:center;height:100vh}
+            main{text-align:center}h1{margin:0;font-size:30px}b{color:#f5a623}p{color:#68778a}</style></head>
+            <body><main><h1>InfoAND <b>Browser</b></h1><p>Pesquise ou digite um endereço para navegar.</p></main></body></html>
+        """.trimIndent()
+        page.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
     }
 
     private fun newTab() {
@@ -189,14 +194,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showTabs() {
-        val labels = tabs.mapIndexed { i, url -> "Guia ${i + 1} • ${url ?: "Nova guia"}" }.toTypedArray()
+        val labels = tabs.mapIndexed { index, url -> "Guia ${index + 1} • ${url ?: "Nova guia"}" }.toTypedArray()
         AlertDialog.Builder(this).setTitle("Guias abertas")
             .setItems(labels) { _, which ->
                 selectedTab = which
                 val url = tabs[which]
                 if (url.isNullOrBlank()) home() else {
-                    address.setText(url)
-                    navigate()
+                    currentUrl = url
+                    page.loadUrl(url)
                 }
             }
             .setPositiveButton("Nova guia") { _, _ -> newTab() }
@@ -204,10 +209,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showMenu() {
-        val items = arrayOf(
-            "Nova guia", "Guias abertas", "Favoritos", "Adicionar aos favoritos",
-            "Histórico", "Compartilhar página", "Recarregar", "Limpar histórico", "Sobre"
-        )
+        val items = arrayOf("Nova guia", "Guias abertas", "Favoritos", "Adicionar aos favoritos",
+            "Histórico", "Compartilhar página", "Recarregar", "Limpar histórico", "Sobre")
         AlertDialog.Builder(this).setItems(items) { _, which ->
             when (which) {
                 0 -> newTab()
@@ -224,13 +227,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun addFavorite() {
-        if (currentUrl == "about:blank" || currentUrl.isBlank()) {
-            Toast.makeText(this, "Abra uma página antes de adicionar aos favoritos.", Toast.LENGTH_SHORT).show()
+        if (!currentUrl.startsWith("http")) {
+            Toast.makeText(this, "Abra uma página antes de favoritar.", Toast.LENGTH_SHORT).show()
             return
         }
-        val existing = favorites.indexOfFirst { it.url == currentUrl }
         val item = Favorite(currentTitle.ifBlank { currentUrl }, currentUrl)
-        if (existing >= 0) favorites[existing] = item else favorites.add(item)
+        val index = favorites.indexOfFirst { it.url == currentUrl }
+        if (index >= 0) favorites[index] = item else favorites.add(item)
         saveFavorites()
         Toast.makeText(this, "Adicionado aos favoritos", Toast.LENGTH_SHORT).show()
     }
@@ -241,36 +244,11 @@ class MainActivity : AppCompatActivity() {
                 .setPositiveButton("OK", null).show()
             return
         }
-        val container = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 8, 20, 8) }
-        val dialog = AlertDialog.Builder(this).setTitle("Favoritos").setView(ScrollView(this).apply { addView(container) })
-            .setNegativeButton("Fechar", null).create()
-        favorites.toList().forEach { item ->
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            val open = TextView(this).apply {
-                text = "${item.title}\n${item.url}"
-                textSize = 14f
-                setTextColor(Color.rgb(30, 45, 60))
-                setPadding(8, 14, 8, 14)
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                setOnClickListener { dialog.dismiss(); address.setText(item.url); navigate() }
-            }
-            val remove = TextView(this).apply {
-                text = "✕"
-                textSize = 22f
-                setTextColor(Color.RED)
-                setPadding(18, 12, 12, 12)
-                setOnClickListener {
-                    favorites.removeAll { it.url == item.url }
-                    saveFavorites()
-                    dialog.dismiss()
-                    showFavorites()
-                }
-            }
-            row.addView(open); row.addView(remove); container.addView(row)
-            val line = View(this).apply { setBackgroundColor(Color.LTGRAY) }
-            container.addView(line, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1))
-        }
-        dialog.show()
+        val labels = favorites.map { "${it.title}\n${it.url}" }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("Favoritos").setItems(labels) { _, index ->
+            address.setText(favorites[index].url)
+            navigate()
+        }.setNegativeButton("Fechar", null).show()
     }
 
     private fun showHistory() {
@@ -280,7 +258,8 @@ class MainActivity : AppCompatActivity() {
                 .setPositiveButton("OK", null).show()
         } else {
             AlertDialog.Builder(this).setTitle("Histórico").setItems(values.toTypedArray()) { _, index ->
-                address.setText(values[index]); navigate()
+                address.setText(values[index])
+                navigate()
             }.setNegativeButton("Fechar", null).show()
         }
     }
@@ -292,17 +271,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun sharePage() {
-        if (currentUrl == "about:blank") {
-            Toast.makeText(this, "Não há página aberta para compartilhar.", Toast.LENGTH_SHORT).show()
-            return
-        }
+        if (!currentUrl.startsWith("http")) return
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, currentUrl)
         startActivity(Intent.createChooser(send, "Compartilhar página"))
     }
 
     private fun showAbout() {
         AlertDialog.Builder(this).setTitle("InfoAND Browser")
-            .setMessage("Versão 1.01\nNavegador InfoAND com motor Chromium remoto.")
+            .setMessage("Navegação com renderização nativa do Android WebView. O serviço Lightpanda permanece independente no servidor.")
             .setPositiveButton("OK", null).show()
     }
 
@@ -333,10 +309,26 @@ class MainActivity : AppCompatActivity() {
         getSharedPreferences("infoand_browser", MODE_PRIVATE).edit().putString("history", array.toString()).apply()
     }
 
+    override fun onBackPressed() {
+        if (page.canGoBack()) page.goBack() else super.onBackPressed()
+    }
+
+    override fun onPause() {
+        page.onPause()
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        page.onResume()
+    }
+
     override fun onDestroy() {
-        refreshJob?.cancel()
-        lastBitmap?.let { if (!it.isRecycled) it.recycle() }
-        lastBitmap = null
+        (page.parent as? ViewGroup)?.removeView(page)
+        page.stopLoading()
+        page.webChromeClient = null
+        page.webViewClient = WebViewClient()
+        page.destroy()
         super.onDestroy()
     }
 }
