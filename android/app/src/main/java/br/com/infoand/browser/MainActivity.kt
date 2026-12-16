@@ -123,7 +123,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
-                if (!url.isNullOrBlank()) {
+                if (!usingLightpanda && !url.isNullOrBlank()) {
                     currentUrl = url
                     address.setText(url)
                     tabs[selectedTab] = url
@@ -132,7 +132,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
-                if (!url.isNullOrBlank()) {
+                if (!usingLightpanda && !url.isNullOrBlank()) {
                     currentUrl = url
                     address.setText(url)
                     tabs[selectedTab] = url
@@ -265,7 +265,7 @@ class MainActivity : AppCompatActivity() {
 
     private suspend fun renderLightpandaPage() {
         val html = lightpanda.documentHtml()
-        val base = currentUrl.substringBeforeLast('/', currentUrl)
+        val base = currentUrl
         runOnUiThread {
             page.loadDataWithBaseURL(base, html, "text/html", "UTF-8", null)
             address.setText(currentUrl)
