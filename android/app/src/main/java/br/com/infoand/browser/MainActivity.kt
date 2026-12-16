@@ -2,6 +2,8 @@ package br.com.infoand.browser
 
 import android.content.Intent
 import android.net.Uri
+import android.graphics.BitmapFactory
+import android.view.MotionEvent
 import android.os.Build
 import android.os.Bundle
 import android.view.ViewGroup
@@ -13,8 +15,11 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.EditText
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import org.json.JSONArray
@@ -23,12 +28,21 @@ import org.json.JSONObject
 class MainActivity : AppCompatActivity() {
     companion object {
         private const val HOME_URL = "https://infoand.sytes.net/"
+        // Reverse proxy existente para o CDP Lightpanda (serviço local na porta 9222).
+        private const val LIGHTPANDA_CDP = "wss://wequilibriobemestar.sytes.net/browser-cdp"
     }
 
     private data class Favorite(val title: String, val url: String)
 
     private lateinit var address: EditText
     private lateinit var page: WebView
+    private lateinit var lightpandaView: ImageView
+    private lateinit var engineButton: TextView
+    private val lightpanda = LightpandaCdpClient()
+    private var usingLightpanda = false
+    private var lightpandaConnected = false
+    private var touchStartX = 0f
+    private var touchStartY = 0f
     private lateinit var status: TextView
     private var currentUrl = "about:blank"
     private var currentTitle = "Nova guia"
@@ -42,11 +56,43 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         address = findViewById(R.id.addressBar)
         page = findViewById(R.id.pageView)
+        lightpandaView = findViewById(R.id.lightpandaView)
+        engineButton = findViewById(R.id.btnEngine)
         status = findViewById(R.id.statusView)
         configureWebView()
         loadSavedData()
         tabs.add(null)
 
+        engineButton.setOnClickListener { switchEngine() }
+        lightpandaView.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    touchStartX = event.x
+                    touchStartY = event.y
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    val scaleX = 800f / lightpandaView.width.coerceAtLeast(1)
+                    val scaleY = 1080f / lightpandaView.height.coerceAtLeast(1)
+                    val x = (event.x * scaleX).toInt().coerceIn(0, 799)
+                    val y = (event.y * scaleY).toInt().coerceIn(0, 1079)
+                    val delta = event.y - touchStartY
+                    lifecycleScope.launch {
+                        runCatching {
+                            if (kotlin.math.abs(delta) > 12f) {
+                                lightpanda.scroll(x, y, (-delta * scaleY).toInt())
+                            } else {
+                                lightpanda.click(x, y)
+                            }
+                            delay(450)
+                            captureLightpanda()
+                        }.onFailure { showLightpandaError(it) }
+                    }
+                    true
+                }
+                else -> true
+            }
+        }
         findViewById<ImageButton>(R.id.btnMenu).setOnClickListener { showMenu() }
         findViewById<ImageButton>(R.id.btnSearch).setOnClickListener { navigate() }
         findViewById<ImageButton>(R.id.btnBack).setOnClickListener { goBack() }
@@ -163,16 +209,36 @@ class MainActivity : AppCompatActivity() {
         val target = normalize(raw)
         currentUrl = target
         tabs[selectedTab] = target
-        page.loadUrl(target)
+        if (usingLightpanda) {
+            lifecycleScope.launch {
+                try {
+                    ensureLightpanda()
+                    lightpanda.navigate(target)
+                    delay(650)
+                    captureLightpanda()
+                    status.text = "Lightpanda • página carregada"
+                } catch (e: Exception) { showLightpandaError(e) }
+            }
+        } else page.loadUrl(target)
     }
 
     private fun goBack() {
-        if (page.canGoBack()) page.goBack() else home()
+        if (usingLightpanda) {
+            lifecycleScope.launch {
+                runCatching { lightpanda.back(); delay(500); captureLightpanda() }
+                    .onFailure { showLightpandaError(it) }
+            }
+        } else if (page.canGoBack()) page.goBack() else home()
     }
 
     private fun reload() {
         if (currentUrl == "about:blank") return
-        page.reload()
+        if (usingLightpanda) {
+            lifecycleScope.launch {
+                runCatching { lightpanda.reload(); delay(650); captureLightpanda() }
+                    .onFailure { showLightpandaError(it) }
+            }
+        } else page.reload()
     }
 
     private fun home() {
@@ -180,11 +246,68 @@ class MainActivity : AppCompatActivity() {
         currentTitle = "InfoAND"
         if (tabs.isNotEmpty()) tabs[selectedTab] = HOME_URL
         address.setText(HOME_URL)
-        page.loadUrl(HOME_URL)
+        if (usingLightpanda) {
+            lifecycleScope.launch {
+                try {
+                    ensureLightpanda()
+                    lightpanda.navigate(HOME_URL)
+                    delay(650)
+                    captureLightpanda()
+                } catch (e: Exception) { showLightpandaError(e) }
+            }
+        } else page.loadUrl(HOME_URL)
     }
 
     private fun showHome() {
         home()
+    }
+
+    private fun switchEngine() {
+        usingLightpanda = !usingLightpanda
+        if (usingLightpanda) {
+            page.visibility = android.view.View.GONE
+            lightpandaView.visibility = android.view.View.VISIBLE
+            engineButton.text = "Lightpanda"
+            status.text = "Conectando ao Lightpanda…"
+            lifecycleScope.launch {
+                try {
+                    ensureLightpanda()
+                    lightpanda.navigate(currentUrl.takeIf { it.startsWith("http") } ?: HOME_URL)
+                    delay(650)
+                    captureLightpanda()
+                    status.text = "Lightpanda • motor ativo"
+                } catch (e: Exception) { showLightpandaError(e) }
+            }
+        } else {
+            lightpanda.close()
+            lightpandaConnected = false
+            lightpandaView.visibility = android.view.View.GONE
+            page.visibility = android.view.View.VISIBLE
+            engineButton.text = "WebView"
+            if (currentUrl.startsWith("http")) page.loadUrl(currentUrl) else page.loadUrl(HOME_URL)
+            status.text = "Google WebView • motor ativo"
+        }
+    }
+
+    private suspend fun ensureLightpanda() {
+        if (lightpandaConnected) return
+        lightpanda.connect(LIGHTPANDA_CDP)
+        lightpandaConnected = true
+    }
+
+    private suspend fun captureLightpanda() {
+        val bytes = lightpanda.screenshot()
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            ?: error("Lightpanda retornou uma imagem inválida")
+        lightpandaView.setImageBitmap(bitmap)
+        val old = currentUrl
+        address.setText(old)
+    }
+
+    private fun showLightpandaError(error: Throwable) {
+        lightpandaConnected = false
+        status.text = "Falha no motor Lightpanda"
+        Toast.makeText(this, error.message ?: "Não foi possível conectar ao Lightpanda", Toast.LENGTH_LONG).show()
     }
 
     private fun newTab() {
@@ -311,7 +434,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onBackPressed() {
-        if (page.canGoBack()) page.goBack() else super.onBackPressed()
+        if (usingLightpanda) goBack()
+        else if (page.canGoBack()) page.goBack() else super.onBackPressed()
     }
 
     override fun onPause() {
@@ -330,6 +454,7 @@ class MainActivity : AppCompatActivity() {
         page.webChromeClient = null
         page.webViewClient = WebViewClient()
         page.destroy()
+        lightpanda.close()
         super.onDestroy()
     }
 }
