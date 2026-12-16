@@ -75,6 +75,16 @@ class LightpandaCdpClient : Closeable {
         catch (_: TimeoutCancellationException) { }
     }
 
+    suspend fun documentHtml(): String {
+        val sid = sessionId ?: error("Lightpanda não está conectado")
+        val result = send("Runtime.evaluate",
+            JSONObject().put("expression", "document.documentElement.outerHTML")
+                .put("returnByValue", true).put("awaitPromise", true), sid)
+        val value = result.optJSONObject("result")?.optString("value")
+        check(!value.isNullOrBlank()) { "Lightpanda não retornou o HTML da página" }
+        return value
+    }
+
     suspend fun screenshot(): ByteArray {
         val sid = sessionId ?: error("Lightpanda não está conectado")
         val result = send("Page.captureScreenshot",
