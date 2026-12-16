@@ -150,7 +150,7 @@ class MainActivity : AppCompatActivity() {
                     .setTitle(URLUtil.guessFileName(url, contentDisposition, mimeType))
                     .setDescription("Download pelo InfoAND Browser")
                     .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, URLUtil.guessFileName(url, contentDisposition, mimeType))
+                    .setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, URLUtil.guessFileName(url, contentDisposition, mimeType))
                 (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
                 Toast.makeText(this, "Download iniciado", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
