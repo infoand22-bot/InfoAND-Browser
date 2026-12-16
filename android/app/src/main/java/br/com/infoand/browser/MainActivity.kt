@@ -28,6 +28,9 @@ import android.widget.PopupMenu
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import org.json.JSONArray
@@ -55,6 +58,12 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        val brandTitle = SpannableString("InfoAND Browser")
+        brandTitle.setSpan(
+            ForegroundColorSpan(android.graphics.Color.rgb(245, 166, 35)),
+            "InfoAND ".length, brandTitle.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+        findViewById<TextView>(R.id.browserTitle).text = brandTitle
 
         address = findViewById(R.id.addressBar)
         webView = findViewById(R.id.browserWebView)
