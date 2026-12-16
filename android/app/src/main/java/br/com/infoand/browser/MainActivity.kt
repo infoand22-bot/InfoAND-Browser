@@ -100,18 +100,18 @@ class MainActivity : AppCompatActivity() {
 
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
                 progress.visibility = View.VISIBLE
-                address.setText(if (url == HOME_BASE_URL) "" else url)
+                address.setText(if (url == homeUrl) "" else url)
                 status.text = "Carregando página…"
                 super.onPageStarted(view, url, favicon)
             }
 
             override fun onPageFinished(view: WebView, url: String) {
                 progress.visibility = View.GONE
-                if (url != HOME_BASE_URL && url.startsWith("http")) {
+                if (url != homeUrl && url.startsWith("http")) {
                     address.setText(url)
                     addHistory(view.title.orEmpty(), url)
                     if (tabs.isNotEmpty()) tabs[currentTab] = url
-                } else if (url == HOME_BASE_URL) {
+                } else if (url == homeUrl) {
                     address.setText("")
                 }
                 status.text = view.title?.takeIf { it.isNotBlank() } ?: "InfoAND Browser"
@@ -127,7 +127,7 @@ class MainActivity : AppCompatActivity() {
 
             override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: android.net.http.SslError) {
                 handler.cancel()
-                Toast.makeText(this@MainActivity, "Conexão segura recusada: certificado inválido.", Toast.LENGTH_LONG).show()
+                showNotice("Conexão segura recusada: certificado inválido.", Toast.LENGTH_LONG)
             }
         }
 
@@ -152,9 +152,9 @@ class MainActivity : AppCompatActivity() {
                     .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                     .setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, URLUtil.guessFileName(url, contentDisposition, mimeType))
                 (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
-                Toast.makeText(this, "Download iniciado", Toast.LENGTH_SHORT).show()
+                showNotice("Download iniciado", Toast.LENGTH_SHORT)
             } catch (e: Exception) {
-                Toast.makeText(this, "Não foi possível iniciar o download: ${e.message}", Toast.LENGTH_LONG).show()
+                showNotice("Não foi possível iniciar o download: ${e.message}", Toast.LENGTH_LONG)
             }
         })
     }
@@ -183,7 +183,7 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(Intent.ACTION_VIEW, uri))
             true
         } catch (_: Exception) {
-            Toast.makeText(this, "Não há aplicativo para abrir este link.", Toast.LENGTH_SHORT).show()
+            showNotice("Não há aplicativo para abrir este link.", Toast.LENGTH_SHORT)
             true
         }
     }
@@ -270,14 +270,29 @@ class MainActivity : AppCompatActivity() {
                 val value = field.text.toString().trim()
                 customHome = if (value.isBlank()) "" else normalizeInput(value)
                 prefs.edit().putString("homepage", customHome).apply()
-                Toast.makeText(this, if (customHome.isBlank()) "Página inicial padrão restaurada" else "Página inicial salva", Toast.LENGTH_SHORT).show()
+                showNotice(if (customHome.isBlank()) "Página inicial padrão restaurada" else "Página inicial salva", Toast.LENGTH_SHORT)
             }
             .setNeutralButton("Restaurar padrão") { _, _ ->
                 customHome = ""
                 prefs.edit().remove("homepage").apply()
-                Toast.makeText(this, "Página inicial padrão restaurada", Toast.LENGTH_SHORT).show()
+                showNotice("Página inicial padrão restaurada", Toast.LENGTH_SHORT)
             }
             .setNegativeButton("Cancelar", null).show()
+    }
+
+
+    @Suppress("DEPRECATION")
+    private fun showNotice(message: CharSequence, duration: Int = Toast.LENGTH_SHORT) {
+        val label = TextView(applicationContext).apply {
+            text = message
+            setTextColor(android.graphics.Color.WHITE)
+            setBackgroundColor(android.graphics.Color.rgb(21, 34, 56))
+            setPadding(24, 14, 24, 14)
+        }
+        Toast(applicationContext).apply {
+            this.duration = duration
+            view = label
+        }.show()
     }
 
     private fun addFavorite() {
@@ -287,7 +302,7 @@ class MainActivity : AppCompatActivity() {
         favorites.removeAll { it.url == url }
         favorites.add(0, entry)
         saveEntries("favorites", favorites)
-        Toast.makeText(this, "Adicionado aos favoritos", Toast.LENGTH_SHORT).show()
+        showNotice("Adicionado aos favoritos", Toast.LENGTH_SHORT)
     }
 
     private fun showPageList(title: String, pages: List<PageEntry>) {
@@ -311,7 +326,7 @@ class MainActivity : AppCompatActivity() {
                         history.removeAll { it.url == item.url }
                         saveEntries("history", history)
                     }
-                    Toast.makeText(this, "Item removido", Toast.LENGTH_SHORT).show()
+                    showNotice("Item removido", Toast.LENGTH_SHORT)
                 }.setNegativeButton("Fechar", null).show()
         }.setNegativeButton("Fechar", null).show()
     }
@@ -360,7 +375,7 @@ class MainActivity : AppCompatActivity() {
                     0 -> editHomePage()
                     1 -> confirmClearHistory()
                     2 -> confirmClearData()
-                    3 -> { webView.settings.textZoom = 100; webView.settings.setSupportZoom(true); Toast.makeText(this, "Zoom restaurado", Toast.LENGTH_SHORT).show() }
+                    3 -> { webView.settings.textZoom = 100; webView.settings.setSupportZoom(true); showNotice("Zoom restaurado", Toast.LENGTH_SHORT) }
                 }
             }.setNegativeButton("Fechar", null).show()
     }
@@ -381,7 +396,7 @@ class MainActivity : AppCompatActivity() {
                 CookieManager.getInstance().removeAllCookies(null)
                 CookieManager.getInstance().flush()
                 webView.clearFormData()
-                Toast.makeText(this, "Dados de navegação limpos", Toast.LENGTH_SHORT).show()
+                showNotice("Dados de navegação limpos", Toast.LENGTH_SHORT)
             }.setNegativeButton("Cancelar", null).show()
     }
 
@@ -393,12 +408,12 @@ class MainActivity : AppCompatActivity() {
         webView.settings.useWideViewPort = desktopMode
         webView.settings.loadWithOverviewMode = desktopMode
         webView.reload()
-        Toast.makeText(this, if (desktopMode) "Modo computador ativado" else "Modo celular ativado", Toast.LENGTH_SHORT).show()
+        showNotice(if (desktopMode) "Modo computador ativado" else "Modo celular ativado", Toast.LENGTH_SHORT)
     }
 
     private fun openDownloads() {
         try { startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) }
-        catch (_: Exception) { Toast.makeText(this, "Gerenciador de downloads indisponível", Toast.LENGTH_SHORT).show() }
+        catch (_: Exception) { showNotice("Gerenciador de downloads indisponível", Toast.LENGTH_SHORT) }
     }
 
     private fun shareCurrentPage() {
@@ -460,6 +475,5 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val DEFAULT_HOME = "https://www.google.com/"
-        private const val HOME_BASE_URL = "https://infoand-browser.local/"
     }
 }
