@@ -43,9 +43,6 @@
         android:layout_weight="1" android:background="#FFFFFF">
         <WebView android:id="@+id/pageView" android:layout_width="match_parent"
             android:layout_height="match_parent" android:background="#FFFFFF"/>
-        <ImageView android:id="@+id/lightpandaView" android:layout_width="match_parent"
-            android:layout_height="match_parent" android:background="#FFFFFF"
-            android:scaleType="fitCenter" android:visibility="gone"/>
     </FrameLayout>
     <TextView android:id="@+id/statusView" android:layout_width="match_parent"
         android:layout_height="32dp" android:background="@color/footer" android:gravity="center_vertical"
