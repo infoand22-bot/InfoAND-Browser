@@ -21,6 +21,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class MainActivity : AppCompatActivity() {
+    companion object {
+        private const val HOME_URL = "https://infoand.sytes.net/"
+    }
+
     private data class Favorite(val title: String, val url: String)
 
     private lateinit var address: EditText
@@ -49,6 +53,10 @@ class MainActivity : AppCompatActivity() {
         findViewById<ImageButton>(R.id.btnReload).setOnClickListener { reload() }
         findViewById<ImageButton>(R.id.btnHome).setOnClickListener { home() }
         address.setOnEditorActionListener { _, _, _ -> navigate(); true }
+        address.setOnClickListener { address.selectAll() }
+        address.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus) address.post { address.selectAll() }
+        }
         showHome()
     }
 
@@ -168,22 +176,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun home() {
-        currentUrl = "about:blank"
-        currentTitle = "Nova guia"
-        if (tabs.isNotEmpty()) tabs[selectedTab] = null
-        showHome()
+        currentUrl = HOME_URL
+        currentTitle = "InfoAND"
+        if (tabs.isNotEmpty()) tabs[selectedTab] = HOME_URL
+        address.setText(HOME_URL)
+        page.loadUrl(HOME_URL)
     }
 
     private fun showHome() {
-        address.setText("")
-        status.text = "InfoAND Browser"
-        val html = """
-            <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
-            <style>body{margin:0;background:#f3f6fa;color:#142235;font-family:Arial,sans-serif;display:grid;place-items:center;height:100vh}
-            main{text-align:center}h1{margin:0;font-size:30px}b{color:#f5a623}p{color:#68778a}</style></head>
-            <body><main><h1>InfoAND <b>Browser</b></h1><p>Pesquise ou digite um endereço para navegar.</p></main></body></html>
-        """.trimIndent()
-        page.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+        home()
     }
 
     private fun newTab() {
