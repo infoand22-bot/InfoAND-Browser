@@ -45,6 +45,6 @@
 
     <TextView android:id="@+id/statusView" android:layout_width="match_parent"
         android:layout_height="25dp" android:background="@color/footer"
-        android:gravity="center_vertical" android:paddingHorizontal="10dp"
+        android:gravity="center_vertical" android:paddingStart="10dp" android:paddingEnd="10dp"
         android:text="InfoAND Browser" android:textColor="@color/muted" android:textSize="10sp"/>
 </LinearLayout>
